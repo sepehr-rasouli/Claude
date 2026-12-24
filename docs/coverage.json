@@ -1,0 +1,30 @@
+{
+ "window_m": [
+  -700.0,
+  -600.0,
+  1500.0,
+  700.0
+ ],
+ "osm_date": "2026-12-21",
+ "drivable_km": 70.31,
+ "by_class_km": {
+  "trunk": 5.69,
+  "trunk_link": 1.98,
+  "primary": 4.7,
+  "primary_link": 0.19,
+  "secondary": 6.26,
+  "secondary_link": 0.18,
+  "tertiary": 3.3,
+  "tertiary_link": 0.05,
+  "unclassified": 0.23,
+  "residential": 28.9,
+  "living_street": 1.11,
+  "service": 23.48
+ },
+ "buildings": 1971,
+ "buildings_height_tagged": 29,
+ "edges_lanes_tagged_km": 22.49,
+ "turn_restrictions": 15,
+ "signal_clusters": 1,
+ "chunks": 323
+}

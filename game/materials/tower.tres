@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/tower.gdshader" id="1_6xkur"]
+[ext_resource type="Texture2D" path="res://textures/marble_a.png" id="2_q86tx"]
+[ext_resource type="Texture2D" path="res://textures/noise.png" id="3_sudri"]
+[ext_resource type="Texture2D" path="res://textures/marble_n.png" id="4_7eb5k"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_6xkur")
+shader_parameter/alb = ExtResource("2_q86tx")
+shader_parameter/nrm = ExtResource("4_7eb5k")
+shader_parameter/noise_tex = ExtResource("3_sudri")

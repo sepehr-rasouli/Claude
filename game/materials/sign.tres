@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/sign.gdshader" id="1_qhq3k"]
+[ext_resource type="Texture2D" path="res://textures/roadsigns.png" id="2_jo74q"]
+[ext_resource type="Texture2D" path="res://textures/plates.png" id="3_7paex"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qhq3k")
+shader_parameter/dirs = ExtResource("2_jo74q")
+shader_parameter/plates = ExtResource("3_7paex")

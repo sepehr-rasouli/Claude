@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/facade.gdshader" id="1_au68i"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/facade_a.png" id="2_087s6"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/ground_a.png" id="3_pa3ue"]
+[ext_resource type="Texture2D" path="res://textures/noise.png" id="4_6irmc"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/facade_n.png" id="5_bmim8"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_au68i")
+shader_parameter/alb = ExtResource("2_087s6")
+shader_parameter/nrm = ExtResource("5_bmim8")
+shader_parameter/gnd = ExtResource("3_pa3ue")
+shader_parameter/noise_tex = ExtResource("4_6irmc")

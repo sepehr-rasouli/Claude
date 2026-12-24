@@ -1,0 +1,8 @@
+build/
+.godot/
+__pycache__/
+*.keystore
+*.apk
+*.idsig
+game/data/
+pipeline/raw/overture_place.geojson

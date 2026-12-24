@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/car_glass.gdshader" id="1_tv5di"]
+[ext_resource type="Texture2D" path="res://textures/noise.png" id="2_fj5v3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_tv5di")
+shader_parameter/noise_tex = ExtResource("2_fj5v3")
+shader_parameter/single = null
+shader_parameter/paint = null
+shader_parameter/state = null
+shader_parameter/inside = null
+shader_parameter/rain = null
+shader_parameter/wiper = null
+shader_parameter/fog_g = null
