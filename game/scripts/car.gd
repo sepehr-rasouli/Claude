@@ -3,11 +3,11 @@ class_name Car extends RigidBody3D
 ## torque curve through a converter and stepped gearbox, open differential, ABS and optional traction control.
 ## Runs in the fixed 120 Hz physics step, so behaviour does not depend on the rendering rate. Local +X is forward, +Z right.
 const SPEC := {
-	"sedan_s": {"fa": "نسیم ۱۳۱", "en": "Nasim 131", "mass": 930.0, "cg": 0.50, "wf": 0.60, "tq": 103.0, "pk": 2800.0, "red": 5800.0, "idle": 850.0, "gears": [3.45, 1.95, 1.28, 0.97, 0.80], "fd": 3.78, "rev": 3.4, "auto": false, "drive": 0, "mu": 0.86, "k": 1.35, "c": 0.26, "arb": 6500.0, "brake": 2050.0, "cda": 0.66, "inertia": 0.13, "snd": 0},
-	"hatch": {"fa": "چابک ۲۰۶", "en": "Chabok 206", "mass": 1030.0, "cg": 0.50, "wf": 0.62, "tq": 142.0, "pk": 4000.0, "red": 6300.0, "idle": 800.0, "gears": [3.42, 1.95, 1.36, 1.05, 0.85], "fd": 3.94, "rev": 3.58, "auto": false, "drive": 0, "mu": 0.98, "k": 1.75, "c": 0.33, "arb": 13000.0, "brake": 2700.0, "cda": 0.64, "inertia": 0.12, "snd": 1},
-	"sedan_m": {"fa": "پارسا ۴۰۵", "en": "Parsa 405", "mass": 1130.0, "cg": 0.51, "wf": 0.60, "tq": 153.0, "pk": 3000.0, "red": 6100.0, "idle": 800.0, "gears": [3.45, 1.87, 1.28, 0.97, 0.76], "fd": 4.06, "rev": 3.33, "auto": false, "drive": 0, "mu": 0.93, "k": 1.50, "c": 0.31, "arb": 11000.0, "brake": 2650.0, "cda": 0.63, "inertia": 0.14, "snd": 1},
-	"sedan_l": {"fa": "سهند", "en": "Sahand", "mass": 1220.0, "cg": 0.53, "wf": 0.61, "tq": 155.0, "pk": 4250.0, "red": 6200.0, "idle": 780.0, "gears": [2.72, 1.50, 1.0, 0.71], "fd": 4.32, "rev": 2.45, "auto": true, "drive": 0, "mu": 0.93, "k": 1.42, "c": 0.29, "arb": 10500.0, "brake": 2800.0, "cda": 0.69, "inertia": 0.15, "snd": 1},
-	"suv": {"fa": "البرز", "en": "Alborz SUV", "mass": 1560.0, "cg": 0.68, "wf": 0.58, "tq": 210.0, "pk": 2200.0, "red": 6000.0, "idle": 750.0, "gears": [4.15, 2.37, 1.56, 1.16, 0.86, 0.69], "fd": 3.65, "rev": 3.4, "auto": true, "drive": 0, "mu": 0.95, "k": 1.40, "c": 0.30, "arb": 15000.0, "brake": 3700.0, "cda": 0.92, "inertia": 0.17, "snd": 2}}
+	"sedan_s": {"fa": "نسیم", "en": "Nasim", "mass": 930.0, "cg": 0.50, "wf": 0.60, "tq": 103.0, "pk": 2800.0, "red": 5800.0, "idle": 850.0, "gears": [3.45, 1.95, 1.28, 0.97, 0.80], "fd": 3.78, "rev": 3.4, "auto": false, "drive": 0, "mu": 0.86, "k": 1.35, "c": 0.26, "arb": 6500.0, "brake": 2050.0, "cda": 0.66, "inertia": 0.13, "snd": 0},
+	"hatch": {"fa": "چابک", "en": "Chabok", "mass": 1030.0, "cg": 0.50, "wf": 0.62, "tq": 142.0, "pk": 4000.0, "red": 6300.0, "idle": 800.0, "gears": [3.42, 1.95, 1.36, 1.05, 0.85], "fd": 3.94, "rev": 3.58, "auto": false, "drive": 0, "mu": 0.98, "k": 1.75, "c": 0.33, "arb": 13000.0, "brake": 2700.0, "cda": 0.64, "inertia": 0.12, "snd": 1},
+	"sedan_m": {"fa": "پارسا", "en": "Parsa", "mass": 1130.0, "cg": 0.51, "wf": 0.60, "tq": 153.0, "pk": 3000.0, "red": 6100.0, "idle": 800.0, "gears": [3.45, 1.87, 1.28, 0.97, 0.76], "fd": 4.06, "rev": 3.33, "auto": false, "drive": 0, "mu": 0.93, "k": 1.50, "c": 0.31, "arb": 11000.0, "brake": 2650.0, "cda": 0.63, "inertia": 0.14, "snd": 1},
+	"sedan_l": {"fa": "سپهر", "en": "Sepehr", "mass": 1220.0, "cg": 0.53, "wf": 0.61, "tq": 155.0, "pk": 4250.0, "red": 6200.0, "idle": 780.0, "gears": [2.72, 1.50, 1.0, 0.71], "fd": 4.32, "rev": 2.45, "auto": true, "drive": 0, "mu": 0.93, "k": 1.42, "c": 0.29, "arb": 10500.0, "brake": 2800.0, "cda": 0.69, "inertia": 0.15, "snd": 1},
+	"suv": {"fa": "البرز", "en": "Alborz", "mass": 1560.0, "cg": 0.68, "wf": 0.58, "tq": 210.0, "pk": 2200.0, "red": 6000.0, "idle": 750.0, "gears": [4.15, 2.37, 1.56, 1.16, 0.86, 0.69], "fd": 3.65, "rev": 3.4, "auto": true, "drive": 0, "mu": 0.95, "k": 1.40, "c": 0.30, "arb": 15000.0, "brake": 3700.0, "cda": 0.92, "inertia": 0.17, "snd": 2}}
 var kind := "sedan_l"
 var sp: Dictionary
 var geo: Dictionary
@@ -19,6 +19,7 @@ var steer_in := 0.0
 var hand := false
 var steer := 0.0
 var steer_lim := 0.6
+var glare := 1.0
 var abs_on := true
 var tcs_on := true
 var assist := true
@@ -188,7 +189,7 @@ func _gauges() -> void:
 func torque(r: float) -> float:
 	var x: float = r / sp.pk
 	var t: float = sp.tq * (1.0 - 0.34 * pow(x - 1.0, 2.0) if x < 1.0 else 1.0 - 0.42 * pow((r - sp.pk) / (sp.red - sp.pk), 2.0))
-	return maxf(t, 0.0) * (1.0 if r < sp.red else 0.0)
+	return maxf(t, 0.0) * (1.0 - 0.45 * damage) * (1.0 if r < sp.red else 0.0)
 func ratio(g: int) -> float:
 	return 0.0 if g == 0 else (-float(sp.rev) if g < 0 else float(sp.gears[g - 1])) * sp.fd
 func power_kw() -> float:
@@ -390,7 +391,7 @@ func _process(dt: float) -> void:
 	bmat.set_shader_parameter("state", st)
 	cmat.set_shader_parameter("state", st)
 	for l in spots:
-		l.light_energy = [0.0, 5.0, 9.0][lights]
+		l.light_energy = [0.0, 42.0, 80.0][lights] * glare
 		l.visible = lights > 0
 	if wiper or wip_a > 0.01:
 		wip_a = fmod(wip_a + dt * 1.05, 2.0) if wiper or absf(wip_a - 2.0) > 0.05 else 0.0

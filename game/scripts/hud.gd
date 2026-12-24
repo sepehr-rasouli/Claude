@@ -229,15 +229,15 @@ func _draw() -> void:
 		if zones.has(n):
 			ring(zones[n])
 			txt(zones[n][0] + Vector2(0, 14), "+" if n == "up" else "−", 40)
-	# speed cluster
-	var c := Vector2(size.x * 0.5, size.y - 34)
-	draw_style_box(sb(Color(INK, 0.55), Color(W, 0.14)), Rect2(c - Vector2(120, 66), Vector2(240, 88)))
-	txt(c + Vector2(-32, 4), fa(int(absf(car.speed) * 3.6 + 0.4)), 56)
-	txt(c + Vector2(66, -14), "km/h", 16, Color(W, 0.7), F2)
-	txt(c + Vector2(66, 8), ("D" if car.gear > 0 else gl) + fa(maxi(car.gear, 0)) if car.gear > 0 else gl, 18, AMB)
-	var rr := clampf(car.rpm / car.sp.red, 0, 1)
-	draw_rect(Rect2(c + Vector2(-104, 13), Vector2(208, 4)), Color(W, 0.15))
-	draw_rect(Rect2(c + Vector2(-104, 13), Vector2(208 * rr, 4)), TEAL if rr < 0.86 else Color(1, 0.3, 0.2))
+	if main.cmode != 1:      # in the cockpit the real gauges are the instruments
+		var c := Vector2(size.x * 0.5, size.y - 34)
+		draw_style_box(sb(Color(INK, 0.55), Color(W, 0.14)), Rect2(c - Vector2(120, 66), Vector2(240, 88)))
+		txt(c + Vector2(-32, 4), fa(int(absf(car.speed) * 3.6 + 0.4)), 56)
+		txt(c + Vector2(66, -14), "km/h", 16, Color(W, 0.7), F2)
+		txt(c + Vector2(66, 8), ("D" if car.gear > 0 else gl) + fa(maxi(car.gear, 0)) if car.gear > 0 else gl, 18, AMB)
+		var rr := clampf(car.rpm / car.sp.red, 0, 1)
+		draw_rect(Rect2(c + Vector2(-104, 13), Vector2(208, 4)), Color(W, 0.15))
+		draw_rect(Rect2(c + Vector2(-104, 13), Vector2(208 * rr, 4)), TEAL if rr < 0.86 else Color(1, 0.3, 0.2))
 	minimap()
 	var nm: String = street.get("n", "")
 	if nm != "":

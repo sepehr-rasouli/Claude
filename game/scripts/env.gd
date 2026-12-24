@@ -83,6 +83,9 @@ func _particles(p: GPUParticles3D, sz: Vector3, vy: float, n: int, c: Color) -> 
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.albedo_color = c
+	sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # keeps drops out of the cabin
+	sm.distance_fade_min_distance = 2.6
+	sm.distance_fade_max_distance = 4.0
 	b.material = sm
 	p.draw_pass_1 = b
 	p.amount = n
@@ -144,7 +147,7 @@ func apply() -> void:
 	var zen := Color(0.012, 0.016, 0.032).lerp(Color(0.12, 0.29, 0.50), dayf)
 	zen = zen.lerp(Color(0.08, 0.15, 0.27), (1.0 - smoothstep(-4.0, 8.0, alt)) * dayf)
 	zen = zen.lerp(Color(0.44, 0.47, 0.50) * maxf(dayf, 0.02), smog * 0.45 + thick * 0.35)
-	var hor := Color(0.060, 0.050, 0.042).lerp(Color(0.62, 0.68, 0.74), dayf)
+	var hor := Color(0.105, 0.082, 0.064).lerp(Color(0.62, 0.68, 0.74), dayf)
 	hor = hor.lerp(Color(0.84, 0.66, 0.50) * maxf(dayf, 0.05), gold * 0.42)
 	hor = hor.lerp(Color(0.60, 0.56, 0.49) * maxf(dayf, 0.09), smog * 0.65)
 	hor = hor.lerp(Color(0.55, 0.57, 0.59) * maxf(dayf, 0.07), thick * 0.7)
@@ -156,9 +159,10 @@ func apply() -> void:
 	e.fog_light_color = hor
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.12 * (1.0 - night)
-	e.ambient_light_energy = lerpf(1.0, 1.5, night)
-	e.ambient_light_sky_contribution = 1.0
-	e.tonemap_exposure = lerpf(1.18, 1.95, night) * lerpf(1.0, 1.18, gold * 0.5) * lerpf(1.0, 1.28, thick * (1.0 - night))
+	e.ambient_light_color = Color(0.50, 0.42, 0.35)      # city light scattered back from haze and facades
+	e.ambient_light_energy = lerpf(1.0, 0.42, night)
+	e.ambient_light_sky_contribution = lerpf(1.0, 0.45, night)
+	e.tonemap_exposure = lerpf(1.18, 1.95, night) * (1.0 + 0.75 * smoothstep(-9.0, -1.0, alt) * (1.0 - smoothstep(0.0, 12.0, alt))) * lerpf(1.0, 1.28, thick * (1.0 - night))
 	RenderingServer.global_shader_parameter_set("night", smoothstep(0.35, 0.95, night))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
 	RenderingServer.global_shader_parameter_set("snow", snow)

@@ -40,6 +40,7 @@ var streets := 0
 var turning := false
 var warned := -1
 var returns := 0
+var auto_l := false
 const Q := [{"n": "پایین", "s": 0.60, "sh": 0, "aa": 0, "r": 300.0, "lod": 0.6, "cars": 22, "ped": 10, "glow": false}, {"n": "متوسط", "s": 0.75, "sh": 2048, "aa": 1, "r": 360.0, "lod": 0.85, "cars": 34, "ped": 22, "glow": true}, {"n": "بالا", "s": 0.90, "sh": 3072, "aa": 1, "r": 420.0, "lod": 1.0, "cars": 44, "ped": 34, "glow": true}, {"n": "فوق‌العاده", "s": 1.0, "sh": 4096, "aa": 2, "r": 480.0, "lod": 1.25, "cars": 56, "ped": 44, "glow": true}, {"n": "آزمایشی", "s": 1.0, "sh": 6144, "aa": 2, "r": 640.0, "lod": 1.8, "cars": 70, "ped": 60, "glow": true}]
 const START := Vector3(431.0, 0.0, 20.0)
 func _ready() -> void:
@@ -99,9 +100,9 @@ func _ready() -> void:
 	hud.visible = false
 	for i in 6:
 		var l := SpotLight3D.new()
-		l.spot_range = 13.0
-		l.spot_angle = 62.0
-		l.light_energy = 5.5
+		l.spot_range = 24.0
+		l.spot_angle = 66.0
+		l.light_energy = 2.0
 		l.light_color = Color(1.0, 0.76, 0.48)
 		l.rotation.x = -PI / 2
 		l.spot_attenuation = 1.1
@@ -204,6 +205,7 @@ func preset(i: int) -> void:
 	env.e.glow_enabled = q.glow
 	world.radius = q.r
 	world.lod = q.lod
+	world.apply_lod()
 	traffic.cap = q.cars
 	world.refresh(car.global_position, true)
 func apply_settings() -> void:
@@ -293,7 +295,7 @@ func edge_guard() -> void:
 	if left < 130.0 and warned != q.edge:
 		warned = q.edge
 		hud.say("پایان محدوده در " + Hud.fa(int(left / 10.0) * 10) + " متر — دور زدن خودکار", 4.0)
-	if left < 14.0 and car.speed > 0.3:
+	if left < maxf(14.0, 9.0 + car.speed * 0.9) and car.speed > 0.3:
 		turning = true
 		var f: int = net.ret[q.edge][0][1]
 		var at := route_e.find(q.edge)      # re-enter where the guidance wants us, otherwise at the closest way back
@@ -467,7 +469,14 @@ func _process(dt: float) -> void:
 		car.linear_velocity *= 0.9
 	if p.y < -14.0 or absf(p.x) > 4000:
 		reset()
+	var dark: bool = env.night > 0.3 or car.in_tunnel or env.weather >= 3
+	if dark != auto_l:      # automatic headlights; the button still overrides
+		auto_l = dark
+		car.lights = 1 if dark else 0
+	car.glare = lerpf(0.12, 1.0, 1.0 if car.in_tunnel else env.night)
 	nav_t -= dt
+	if warned >= 0:
+		edge_guard()
 	if nav_t <= 0.0:
 		nav_t = 0.4
 		guide()

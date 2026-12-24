@@ -107,7 +107,7 @@ class Car:
         m.box((0, 0, fl), (s.L * .30, hw, .02), uv2=(CABIN, 0), col=(.12, .12, .12, 1))
         t = np.linspace(0, 1, 13); cs = np.array([(dx + .42, zb - .02), (dx + .1, zb + .015), (dx, zb - .01), (dx - .05, zb - .06), (dx - .055, zb - .16), (dx - .02, zb - .24), (dx + .02, zb - .36), (dx + .1, zb - .42)]); y = np.linspace(-hw, hw, 9); G = np.stack([np.stack([np.full(9, x), y, np.full(9, z)], 1) for x, z in cs]); m.grid(G, G[..., :2] * 2, (CABIN, 0), dk, out=(-.4, 0, 1))
         dy = .36 * s.hw / .82; b = np.array([(dx + .10, zb + .01), (dx + .06, zb + .075), (dx - .02, zb + .085), (dx - .085, zb + .06), (dx - .085, zb + .052), (dx - .02, zb + .06)]); yy = np.linspace(-.21, .21, 9); G = np.stack([np.stack([np.full(9, x), dy + yy, z - .035 * (yy / .21) ** 2 * (z - zb + .04) / .1], 1) for x, z in b]); m.grid(G, G[..., :2] * 2, (CABIN, 0), dk, out=(0, 0, 1))
-        gc = np.array([dx - .035, dy, zb - .008]); m.quad(gc + (.02, .185, -.06), gc + (.02, -.185, -.06), gc + (.05, -.185, .06), gc + (.05, .185, .06), ((0, 1), (1, 1), (1, 0), (0, 0)), (GAUGE, 0), n=(-1, 0, .2))
+        gc = np.array([dx - .098, dy, zb - .012]); m.quad(gc + (.02, .185, -.06), gc + (.02, -.185, -.06), gc + (.05, -.185, .06), gc + (.05, .185, .06), ((0, 1), (1, 1), (1, 0), (0, 0)), (GAUGE, 0), n=(-1, 0, .2))
         m.box((dx - .055, 0, zb - .20), (.012, .13, .13), uv2=(CABIN, 0), col=(.09, .09, .09, 1))         # centre stack
         for q in (-.07, 0, .07): m.tube([(dx - .066, q, zb - .285), (dx - .09, q, zb - .285)], .019, 12, (CAB2, 0), (.5, .5, .5, 1), cap=True)
         m.box((dx - .069, 0, zb - .155), (.003, .085, .026), uv2=(CAB2, 0), col=(.05, .09, .10, 1)); m.box((dx - .068, 0, zb - .215), (.003, .085, .018), uv2=(CAB2, 0), col=(.2, .2, .2, 1))
@@ -125,7 +125,6 @@ class Car:
         for sg in (1, -1):
             m.box((dx - .75, sg * (hw + .01), fl + .28), (.95, .02, zb - fl - .29), uv2=(CABIN, 0), col=(.22, .21, .20, 1)); m.box((dx - .55, sg * (hw - .03), zb - .22), (.24, .035, .022), uv2=(CABIN, 0), col=dk); m.box((dx - .28, sg * (hw - .015), zb - .13), (.05, .01, .012), uv2=(METAL, 0))
         m.box((dx - .12, 0, s.H - .135), (.012, .115, .034), uv2=(CABIN, 0), col=(.06, .06, .06, 1)); m.tube([(dx - .06, 0, s.H - .06), (dx - .12, 0, s.H - .125)], .006, 6, (CABIN, 0), dk)
-        for q in (.46, -.46): m.box((dx - .07, q * s.hw / .8, s.H - .085), (.075, .17, .008), uv2=(CABIN, 0), col=(.42, .41, .39, 1))
         st = Mesh(); a = np.linspace(0, 2 * np.pi, 41); st.tube(np.stack([0 * a, .182 * np.cos(a), .182 * np.sin(a)], 1), .0145, 10, (CABIN, 1), (.07, .07, .07, 1)); st.box((.012, 0, 0), (.02, .055, .05), uv2=(CABIN, 0), col=(.08, .08, .08, 1))
         for q in (0, np.pi, -np.pi / 2): st.tube([(.012, .04 * np.cos(q), .04 * np.sin(q)), (0, .175 * np.cos(q), .175 * np.sin(q))], [.022, .012], 8, (CABIN, 0), (.09, .09, .09, 1))
         G = lambda p: [float(p[0]), float(p[1]), float(p[2])]; return m, st, dict(eye=G((hx - .10, dy, min(s.H - .20, zb + .30))), wheel=G((dx - .22, dy, zb - .165)), gauge=G(gc), mirror=G((dx - .134, 0, s.H - .135)))

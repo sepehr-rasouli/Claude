@@ -30,7 +30,7 @@ func _process(_d: float) -> bool:
 			m.car.place(q.p, atan2(-q.dir.z, q.dir.x))
 			m.cyaw = atan2(-q.dir.z, q.dir.x)
 		m.cmode = int(f("cam", 0))
-		if m.env.night > 0.3:
+		if m.env.night > 0.3 or m.env.weather == 3:
 			m.car.lights = 1
 		if o.has("goal"):
 			var g: PackedStringArray = o.goal.split(",")

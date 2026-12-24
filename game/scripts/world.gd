@@ -66,6 +66,12 @@ func dist(k: Vector2i, p: Vector3) -> float:
 	return Vector2(maxf(absf(p.x - o.x) - ch * 0.5, 0), maxf(absf(p.z - o.z) - ch * 0.5, 0)).length()
 func update(p: Vector3, vel: Vector3, block := false) -> void:
 	var ahead := p + vel * 4.0                    # prefetch in the direction of travel
+	if block:      # a teleport must not outrun chunks that are still loading in the background
+		for k in pending.keys():
+			if dist(k, p) < 60.0:
+				var path: String = pending[k]
+				pending.erase(k)
+				_put(k, ResourceLoader.load_threaded_get(path))
 	var want := []
 	for k in near_keys:
 		var d := minf(dist(k, p), dist(k, ahead))
@@ -102,7 +108,18 @@ func _put(k: Vector2i, s: PackedScene) -> void:
 	n.position = org(k)
 	add_child(n)
 	loaded[k] = n
+	_ranges(n)
 	load_ms = maxi(load_ms, int((Time.get_ticks_usec() - t) / 1000.0))
+
+func _ranges(n: Node3D) -> void:      # signs, balconies and markings only where they are more than a few pixels
+	for q in [["Detail", 215.0], ["Marks", 300.0]]:
+		var c := n.get_node_or_null(NodePath(q[0])) as GeometryInstance3D
+		if c:
+			c.visibility_range_end = q[1] * lod
+			c.visibility_range_end_margin = 12.0
+func apply_lod() -> void:
+	for k in loaded:
+		_ranges(loaded[k])
 
 ## Camera-centred instance fields: [source key, mesh, near, far, shadow]. One field is refreshed per frame.
 func _fields() -> void:
@@ -111,8 +128,8 @@ func _fields() -> void:
 		F.append(["parked_" + k, "v_%s_parked" % k, 0.0, 26.0, true])
 		F.append(["parked_" + k, "v_%s_low" % k, 26.0, 210.0, true])
 	var pool := PlaneMesh.new()
-	pool.size = Vector2(19, 15)
-	pool.center_offset = Vector3(2.2, 0.06, 0)
+	pool.size = Vector2(30, 22)
+	pool.center_offset = Vector3(2.2, 0.10, 0)
 	var pm := ShaderMaterial.new()
 	pm.shader = load("res://shaders/pool.gdshader")
 	pool.material = pm

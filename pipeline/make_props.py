@@ -3,7 +3,7 @@ import numpy as np
 from meshlib import *; from config import *
 r = np.random.default_rng(9)
 STEEL = (.42, .43, .44, 1); DARK = (.10, .10, .11, 1); CONC = (.62, .61, .58, 1)
-def tree(kind):
+def tree(kind, mult=2.7, big=1., trunk=True):
     m = Mesh(); L = Mesh()
     if kind == "plane":                         # Platanus orientalis: tall pale mottled trunk, high crown
         m.tube([(0, 0, -.2), (.05, .02, 1.5), (.02, .10, 3.4), (.1, .05, 5.2), (.1, .1, 7.4)], [.19, .155, .13, .09, .03], 8, (0, 0), (.50, .47, .39, 1))
@@ -16,19 +16,16 @@ def tree(kind):
     nl = 11; lobes = []
     for i in range(nl):
         a = i * 2.4 + r.uniform(-.4, .4); f = (i + .5) / nl; h = (f * 2 - 1) * .80; w = np.sqrt(1 - h * h) * r.uniform(.50, .82); lobes.append((ctr + np.array([np.cos(a) * w, np.sin(a) * w, h]) * rad, r.uniform(.70, 1.10) * (1.0 if kind == "plane" else .78)))
-    for i in range(int(n * 2.7)):
+    for i in range(int(n * mult)):
         c, lr = lobes[i % nl]; u = r.normal(size=3); u /= np.linalg.norm(u); q = c + u * lr * r.uniform(.35, 1.) ** .5 * np.array([1.1, 1.1, .8])
         if kind == "pine": q[:2] *= np.clip(1.25 - (q[2] - 2) / 7.5, .2, 1.2)
-        q[2] = max(q[2], base); X = r.normal(size=3); X /= np.linalg.norm(X); Y = np.cross(X, r.normal(size=3)); Y /= np.linalg.norm(Y); s = sz * r.uniform(.36, .66); cx, cy = (cell % 2) * .5, (cell // 2) * .5; uv = ((cx, cy + .5), (cx + .5, cy + .5), (cx + .5, cy), (cx, cy)); nn = (q - ctr) / rad * .7 + u * .5; nn = nn / (np.linalg.norm(nn) + .01) + np.array([0, 0, .35]); nn /= np.linalg.norm(nn)
+        q[2] = max(q[2], base); X = r.normal(size=3); X /= np.linalg.norm(X); Y = np.cross(X, r.normal(size=3)); Y /= np.linalg.norm(Y); s = sz * big * r.uniform(.36, .66); cx, cy = (cell % 2) * .5, (cell // 2) * .5; uv = ((cx, cy + .5), (cx + .5, cy + .5), (cx + .5, cy), (cx, cy)); nn = (q - ctr) / rad * .7 + u * .5; nn = nn / (np.linalg.norm(nn) + .01) + np.array([0, 0, .35]); nn /= np.linalg.norm(nn)
         ao = np.clip(.34 + .50 * np.linalg.norm((q - ctr) / rad) + .16 * u[2] + .10 * (q[2] - ctr[2]) / rad[2], .30, 1.05); L.add([q - X * s - Y * s, q + X * s - Y * s, q + X * s + Y * s, q - X * s + Y * s], nn, uv, [[0, 1, 2], [0, 2, 3]], (1, r.random()), (ao, ao, ao, 1), orient=False)
     return m, L
 def far_tree(kind):
-    """Crossed cards for distance."""
-    L = Mesh(); cell = 0 if kind == "plane" else 1; cx, cy = cell * .5, 0; uv = ((cx, cy + .5), (cx + .5, cy + .5), (cx + .5, cy), (cx, cy)); hx, z0, z1 = (2.7, 3.2, 8.8) if kind == "plane" else (1.9, 1.7, 8.4); m = Mesh(); m.box((0, 0, 2.2), (.13, .13, 2.2), uv2=(0, 0), col=(.46, .43, .36, 1) if kind == "plane" else (.27, .21, .16, 1), faces="XxYy")
-    for k in range(5):
-        a = k * np.pi / 5; X = np.array([np.cos(a), np.sin(a), 0]) * hx; o = np.array([np.cos(k * 2.5), np.sin(k * 2.5), 0]) * .4; n = np.array([-np.sin(a), np.cos(a), .9]); n /= np.linalg.norm(n); c = .80; L.add([o - X + (0, 0, z0), o + X + (0, 0, z0), o + X + (0, 0, z1), o - X + (0, 0, z1)], n, uv, [[0, 1, 2], [0, 2, 3]], (1, k / 5), [[c * .62] * 3 + [1]] * 2 + [[c * 1.12] * 3 + [1]] * 2, orient=False)
-    for z, s in ((4.9, .95), (6.6, .8)): L.add([(-hx * s, -hx * s, z), (hx * s, -hx * s, z), (hx * s, hx * s, z + .5), (-hx * s, hx * s, z + .5)], (0, 0, 1), uv, [[0, 1, 2], [0, 2, 3]], (1, .3), (c, c, c, 1), orient=False)
-    return m, L
+    """Same lobed crown with fewer, larger cards and a plain trunk, so the switch at 42 m does not change the silhouette."""
+    m = Mesh(); m.box((0, 0, 2.2), (.13, .13, 2.2), uv2=(0, 0), col=(.46, .43, .36, 1) if kind == "plane" else (.27, .21, .16, 1), faces="XxYy")
+    return m, tree(kind, .62, 1.75)[1]
 def main():
     O = {}; put = lambda k, m, L=None: O.__setitem__(k, {"s": m.arrays(), **({"leaf": L.arrays()} if L else {})})
     put("plane", *tree("plane")); put("pine", *tree("pine")); put("plane_far", *far_tree("plane")); put("pine_far", *far_tree("pine"))
