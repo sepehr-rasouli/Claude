@@ -20,6 +20,8 @@ var hand := false
 var steer := 0.0
 var steer_lim := 0.6
 var glare := 1.0
+var ath := 0.0
+var since := 9.0
 var abs_on := true
 var tcs_on := true
 var assist := true
@@ -54,6 +56,7 @@ var gmat: ShaderMaterial
 var cmat: ShaderMaterial
 var spots := []
 var blob: MeshInstance3D
+var beam: MeshInstance3D
 var gauges: SubViewport
 var wip := []
 var wip_a := 0.0
@@ -151,6 +154,17 @@ func setup(k: String, meta: Dictionary) -> void:
 	blob.position.y = 0.03
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(blob)
+	beam = MeshInstance3D.new()
+	var bp := PlaneMesh.new()
+	bp.size = Vector2(26, 11)
+	bp.subdivide_width = 6
+	beam.mesh = bp
+	var bmm := ShaderMaterial.new()
+	bmm.shader = load("res://shaders/beam.gdshader")
+	beam.material_override = bmm
+	beam.position = Vector3(geo.L * 0.5 + 13.2, 0.07, 0)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beam)
 	_gauges()
 	wip.clear()
 	for s in [-0.12, 0.50]:
@@ -202,16 +216,18 @@ func shift(d: int) -> void:
 func _auto_box(v: float, dt: float) -> void:
 	if manual:
 		return
-	if v < 0.6 and brake > 0.5 and throttle < 0.05 and gear > 0:
-		pass
+	ath = lerpf(ath, throttle, minf(1.0, dt * (4.0 if throttle > ath else 1.2)))      # a smoothed pedal stops the box hunting between gears
+	since += dt
 	if gear > 0 and shift_t <= 0.0:
-		var up: float = lerpf(sp.idle + 1350.0, sp.red * 0.94, pow(throttle, 1.4))
+		var up: float = lerpf(sp.idle + 1350.0, sp.red * 0.94, pow(ath, 1.4))
 		var r: float = absf(v) / geo.wr * 60.0 / TAU
 		var now := r * ratio(gear)
-		if gear < sp.gears.size() and now > up and slip_max < 0.35:
+		if gear < sp.gears.size() and now > up and slip_max < 0.35 and since > 0.45:
 			shift(1)
-		elif gear > 1 and r * ratio(gear - 1) < lerpf(sp.idle + 750.0, sp.red * 0.66, throttle * throttle):
+			since = 0.0
+		elif gear > 1 and r * ratio(gear - 1) < lerpf(sp.idle + 750.0, sp.red * 0.66, ath * ath) and (since > 1.3 or now < sp.idle + 150.0):
 			shift(-1)
+			since = 0.0
 func _physics_process(dt: float) -> void:
 	if W.is_empty():
 		return
@@ -390,8 +406,10 @@ func _process(dt: float) -> void:
 	var st := Vector4(1.0 if lights > 0 else 0.0, (1.0 if brake > 0.04 else 0.0) + (2.0 if gear < 0 else 0.0), ind, dirt)
 	bmat.set_shader_parameter("state", st)
 	cmat.set_shader_parameter("state", st)
+	beam.visible = lights > 0 and glare > 0.2
+	(beam.material_override as ShaderMaterial).set_shader_parameter("power", (1.0 if lights < 2 else 1.7) * glare)
 	for l in spots:
-		l.light_energy = [0.0, 42.0, 80.0][lights] * glare
+		l.light_energy = [0.0, 12.0, 26.0][lights] * glare
 		l.visible = lights > 0
 	if wiper or wip_a > 0.01:
 		wip_a = fmod(wip_a + dt * 1.05, 2.0) if wiper or absf(wip_a - 2.0) > 0.05 else 0.0

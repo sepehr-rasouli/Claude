@@ -2,7 +2,11 @@
 
 A free-roam driving game for Android, built on real map data. Version 0.1.0 covers Azadi Square, the Azadi Tower and the streets around Azadi Street: 2.2 × 1.3 km with 70 km of drivable carriageway.
 
-![Coverage map](docs/coverage-map.png)
+![Azadi Street at sunset](docs/media/sunset.jpg)
+
+*Real gameplay, drawn on a computer, not a phone. [Clip](docs/media/gameplay.mp4) · [Coverage map](docs/coverage-map.png)*
+
+**Status:** early test version. It has never run on a physical phone.
 
 ## Play it
 

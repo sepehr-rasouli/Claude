@@ -234,6 +234,7 @@ def text(d, box, s, fn, fill, maxs=200, stroke=0, sf=None):
         z -= 2
     d.text(((x0 + x1 - b[0] - b[2]) / 2, (y0 + y1 - b[1] - b[3]) / 2), s, font=f, fill=fill, stroke_width=stroke, stroke_fill=sf, **kw)
 # Invented businesses: (name, trade line, fictional phone)
+# Phone numbers start with 0000, which no Tehran subscriber number can.
 SHOPS = """سوپرمارکت نارون|لبنیات • خشکبار|m
 نانوایی سنگک گندم‌زار|پخت سنتی|b
 داروخانه دکتر سپیدار|شبانه‌روزی|p
@@ -243,7 +244,7 @@ SHOPS = """سوپرمارکت نارون|لبنیات • خشکبار|m
 کبابی چنار|چلوکباب • جوجه|r
 آبمیوه و بستنی یخ‌دربهشت|بستنی سنتی|f
 تعمیرات موبایل پژواک|لوازم جانبی|t
-لوازم یدکی چرخ‌آبی|پراید • سمند • پژو|t
+لوازم یدکی چرخ‌آبی|موتور • جلوبندی • برق|t
 تعویض روغن شتاب|فیلتر • روغن|t
 لاستیک‌فروشی راهوار|بالانس • پنچرگیری|t
 املاک خانه‌نو|خرید • فروش • اجاره|g
@@ -293,7 +294,7 @@ def signs():
             for y in range(128): d.line([0, y, 682, y], fill=tuple(int(v * (1.12 - .35 * y / 128)) for v in shade(bg, e)))
         if i % 4 == 1: d.rectangle([5, 5, 676, 122], outline=fg, width=3)
         text(d, (24, 6, 658, 86), n, fn[i % 4], fg, 84); text(d, (30, 88, 430, 122), sub, "Vazirmatn-Bold", fg, 28)
-        text(d, (460, 90, 660, 120), "۶۶۰۰" + str(1000 + i * 137).translate(FA), "Vazirmatn-Medium", fg, 24); im.paste(cell, ((i % 3) * 683, (i // 3) * 128))
+        text(d, (460, 90, 660, 120), "۰۰۰۰ " + str(1000 + i * 137).translate(FA), "Vazirmatn-Medium", fg, 24); im.paste(cell, ((i % 3) * 683, (i // 3) * 128))
     im.save(f"{T}/signs.png"); print("signs", len(SHOPS))
 def alpha_cards():
     """Leaf cluster cards: 0 plane-tree, 1 pine, 2 shrub, 3 autumn plane."""

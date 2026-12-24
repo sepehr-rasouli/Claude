@@ -123,14 +123,22 @@ func _draw() -> void:
 		for q in route:
 			R.append(w2s(q))
 			draw_polyline(R, Color(0.2, 0.8, 1.0), 6.0, true)
-	for n in lab:
+	var names := lab.keys()
+	names.sort_custom(func(x, y): return lab[x][0] > lab[y][0])      # longest street first; a label never covers another
+	var used: Array[Rect2] = [Rect2(w2s(Vector3.ZERO) - Vector2(60, 40), Vector2(120, 55))]
+	for n in names:
+		var tw: float = f.get_string_size(n, HORIZONTAL_ALIGNMENT_CENTER, -1, 16).x + 10
+		var r := Rect2(lab[n][1] - Vector2(tw * 0.5, 18), Vector2(tw, 26))
+		if used.any(func(u): return u.intersects(r)):
+			continue
+		used.append(r)
 		draw_string_outline(f, lab[n][1] - Vector2(100, 0), n, HORIZONTAL_ALIGNMENT_CENTER, 200, 16, 6, Color(0.05, 0.07, 0.1))
 		draw_string(f, lab[n][1] - Vector2(100, 0), n, HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color(1, 1, 1, 0.95))
 	draw_rect(Rect2(a, b - a), Color(1, 0.55, 0.2), false, 3.0)
 	draw_string(f, Vector2(maxf(a.x, 0) + 14, b.y - 12), "پایان محدوده فعلی — مرز نقشه‌ی قابل رانندگی", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 0.65, 0.3))
-	var tw := w2s(Vector3.ZERO)
-	draw_circle(tw, 9, Color(0.18, 0.72, 0.74))
-	draw_string(f, tw + Vector2(-70, -14), "برج آزادی", HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color(0.5, 0.95, 0.95))
+	var twr := w2s(Vector3.ZERO)
+	draw_circle(twr, 9, Color(0.18, 0.72, 0.74))
+	draw_string(f, twr + Vector2(-70, -14), "برج آزادی", HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color(0.5, 0.95, 0.95))
 	if goal != Vector3.INF:
 		draw_circle(w2s(goal), 11, Color(1, 0.7, 0.22))
 		draw_circle(w2s(goal), 5, Color(0.05, 0.05, 0.05))

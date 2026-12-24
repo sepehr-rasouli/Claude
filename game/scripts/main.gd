@@ -304,7 +304,11 @@ func edge_guard() -> void:
 				if r[1] == route_e[at + 1]:
 					f = r[1]
 		var l: int = net.g.first[f] + net.g.nl[f] - 1
-		var t := net.at(l, minf(9.0, net.length[l] * 0.5))
+		var along := 11.0      # clear of the barriers that stand 4 m inside the border, even where the first edge is short
+		while along > net.length[l] and net.nx(l).size() > 0:
+			along -= net.length[l]
+			l = net.nx(l)[0]
+		var t := net.at(l, along)
 		world.update(t.origin, Vector3.ZERO, true)
 		var v := minf(car.speed, 8.0)
 		await get_tree().physics_frame
@@ -460,6 +464,10 @@ func _process(dt: float) -> void:
 	var p := car.global_position
 	world.update(p, car.linear_velocity)
 	world.refresh(cam.global_position)
+	autosave_t += dt
+	if autosave_t > 10.0 and car.W.all(func(w): return w.on):      # Android may end the app without a pause event
+		autosave_t = 0.0
+		save()
 	traffic.density = traffic.hour_density(env.time_h, env.day) * S.traffic
 	traffic.lights_on = env.night > 0.3 or env.weather >= 3
 	car.surf_wet = maxf(env.wet, env.snow * 1.25)
@@ -588,6 +596,7 @@ func load_save() -> Dictionary:
 	if headless_opts.has("q"):
 		S.q = int(headless_opts.q)
 	return d
+var autosave_t := 0.0
 func save() -> void:
 	if not started or headless_opts.has("nosave"):
 		return
@@ -596,6 +605,8 @@ func save() -> void:
 	if goal != Vector3.INF:
 		d.goal = [goal.x, goal.z]
 	var f := FileAccess.open("user://save.tmp", FileAccess.WRITE)
+	if f == null:      # storage full
+		return
 	f.store_string(JSON.stringify(d))
 	f.close()
 	DirAccess.rename_absolute("user://save.tmp", "user://save.json")

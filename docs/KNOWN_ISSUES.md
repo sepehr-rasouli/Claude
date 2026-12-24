@@ -2,6 +2,7 @@
 
 **Not proven**
 - Never run on a physical phone. Frame rate, heat, memory, battery, touch feel, tilt steering and controller support are untested on real hardware.
+- Returning from the background is unproven: a software-emulated Android reported the app as not responding. The game saves every 10 seconds, so little is lost if Android closes it.
 - Rendering was only checked with a software renderer. Phone GPUs may show differences.
 - The tower and square have not been compared with photographs.
 - Persian text has not been reviewed by a Persian reader.
@@ -14,7 +15,8 @@
 - BRT station buildings and the metro entrances are missing.
 
 **Driving and traffic**
-- In a 10-minute soak, 6 to 7 pairs of vehicles out of about 350 to 470 briefly overlapped, mostly while merging.
+- In soak tests there were about 1 to 2 briefly overlapping pairs per 100 vehicles, mostly while merging.
+- One lane's guide line dips about 0.8 m under the road for a few metres near (130, −66), so a traffic car may look sunken there.
 - Traffic cars do not crash, dent or react to being hit; they stop. The player's car has a damage value that affects driving, but no visible dents.
 - Pedestrians walk on pavements. They do not cross the road, and cars pass through them.
 - Traffic drivers differ in pace, gap and lane use. They do not overtake on the opposite side, double-park or argue over space.

@@ -29,6 +29,8 @@ Everything below was run on Ubuntu Linux, x86-64, on 24 December 2026.
 
 The baked world is in the repository, so the map pipeline is not needed for this. Keystores and APKs are git-ignored. A store release needs its own release key, which must never be committed.
 
+The second preset, *Android emulator x86_64*, starts with `--headless` because the software emulator here could not show a picture. Remove that argument for an emulator with a GPU.
+
 ## Rebuild the map
 
 From `pipeline/`:

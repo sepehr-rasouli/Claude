@@ -160,7 +160,7 @@ func apply() -> void:
 	e.fog_light_energy = 1.0
 	e.fog_sun_scatter = 0.12 * (1.0 - night)
 	e.ambient_light_color = Color(0.50, 0.42, 0.35)      # city light scattered back from haze and facades
-	e.ambient_light_energy = lerpf(1.0, 0.42, night)
+	e.ambient_light_energy = lerpf(1.0, 0.60, night)
 	e.ambient_light_sky_contribution = lerpf(1.0, 0.45, night)
 	e.tonemap_exposure = lerpf(1.18, 1.95, night) * (1.0 + 0.75 * smoothstep(-9.0, -1.0, alt) * (1.0 - smoothstep(0.0, 12.0, alt))) * lerpf(1.0, 1.28, thick * (1.0 - night))
 	RenderingServer.global_shader_parameter_set("night", smoothstep(0.35, 0.95, night))
