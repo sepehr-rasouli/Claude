@@ -1,0 +1,41 @@
+shader_type spatial;
+render_mode diffuse_lambert_wrap;
+// Moss and soil lawn floor. COLOR.r is moss, COLOR.g is bare soil, COLOR.b is shade.
+
+uniform vec3 moss_light : source_color = vec3(0.58, 0.67, 0.27);
+uniform vec3 moss_dark : source_color = vec3(0.29, 0.42, 0.17);
+uniform vec3 soil : source_color = vec3(0.46, 0.36, 0.26);
+uniform vec3 soil_light : source_color = vec3(0.68, 0.56, 0.41);
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+varying vec3 world_pos;
+
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	float broad = noise(world_pos.xz * 0.11);
+	float grain = noise(world_pos.xz * 0.9);
+	float dist = length(VERTEX);
+	float detail = 1.0 - smoothstep(30.0, 110.0, dist);
+	float fine = mix(0.5, noise(world_pos.xz * 3.7), detail);
+	float soil_mask = smoothstep(0.38, 0.62, COLOR.g + (grain - 0.5) * 0.5 + (fine - 0.5) * 0.25);
+	vec3 moss = mix(moss_dark, moss_light, clamp(broad * 0.55 + grain * 0.3 + fine * 0.35 - 0.1, 0.0, 1.0));
+	vec3 earth = mix(soil, soil_light, clamp(grain * 0.5 + fine * 0.6 - 0.1, 0.0, 1.0));
+	ALBEDO = mix(moss, earth, soil_mask) * mix(1.0, 0.55, COLOR.b) * mix(1.0, 0.72, wetness);
+	ROUGHNESS = mix(0.95, 0.45, wetness);
+	SPECULAR = 0.25;
+}
