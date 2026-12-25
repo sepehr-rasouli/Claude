@@ -12,6 +12,7 @@ godot --headless --path . --quit-after 120 res://scenes/test_greybox.tscn > /tmp
 godot --headless --path . --script res://tests/smoke_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/checkpoint_b_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/game_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/outlands_test.gd
 godot --headless --path . --quit-after 180 res://scenes/main.tscn > /tmp/ic_run.log 2>&1
 grep -cE 'SCRIPT ERROR|^ERROR:|SHADER ERROR' /tmp/ic_gb.log /tmp/ic_run.log   # 0 and 0
 ```
@@ -24,7 +25,8 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - `scripts/world/world_root.gd`: terrain, actors, UI, pause, saving and settings shared by both scenes. `greybox_root.gd` (test scene) and `diorama_builder.gd` (main scene) only add scenery and beacons.
 - `scripts/data/landmark_data.gd`: the only place landmark ids and coordinates live.
 - `scripts/game/game_director.gd`: ink, hearts, quests, feats, upgrades and the finale. It exists only in the main scene. Everything that counts progress goes through it.
-- `scripts/data/quest_data.gd`, `guide_data.gd`, `upgrade_data.gd`, `lawn_layout.gd`: story, creatures, shop and positions. Change content there first.
+- `scripts/data/quest_data.gd`, `guide_data.gd`, `upgrade_data.gd`, `page_data.gd`, `board_data.gd`, `lawn_layout.gd`: story, creatures, shop, notes, jobs and positions. Change content there first.
+- `scripts/world/outlands_builder.gd`: scenery of the six outer lands and named spots in `points`. Their games run in `scripts/game/pond_life.gd` and `outland_games.gd`.
 - `scripts/creatures`: `Critter` and `JumpingSpider` extend `Sketchable`, as `LandmarkBeacon` does. Models come from `creature_meshes.gd`, face -Z and stand at y = 0.
 - `scripts/player`, `scripts/silk`, `scripts/ui`, `scripts/util`: as named.
 
@@ -37,6 +39,8 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - Shaders: `NORMAL` and `VIEW` are view-space in `fragment()`. Clamp the base of `pow()` above zero (Adreno returns NaN for zero). In grass, turn a world offset local with `transpose(m) * v / s2`, which needs uniform instance scale.
 - `WindSystem.sample_wind_raw()` and `wind_at()` in `grass_blade.gdshader` are the same formula. Change both together.
 - Looping `AudioStreamWAV`s need spare frames after `loop_end`: Godot 4.8 reads one frame too far, which crashes on Android and passes silently on desktop. `ProceduralAudio._wav()` adds them.
+- Small repeated things go through `ChunkedScatter`, single small meshes get a `visibility_range_end`, and creatures sleep and lose their shadow with distance (`GameDirector._rest_far_things()`).
+- Moving solids carry the beetle with `BugController.ride(step)`.
 - No `GPUParticles3D`. Use pooled MultiMeshes.
 - HUD buttons read raw touches in `HudOverlay._input()`. Godot GUI buttons only follow the first finger, so do not swap them in.
 - `--script` tests are compiled before autoloads exist. Load project classes at run time with `load()`, never by class name.

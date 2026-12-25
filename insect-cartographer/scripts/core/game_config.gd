@@ -63,18 +63,18 @@ const _SURFACES: Dictionary = {
 
 const _QUALITY: Dictionary = {
 	QualityTier.LOW: {
-		"name": "Low", "blades": 750, "clover": 220, "flowers": 60, "motes": 60, "drizzle": 70,
-		"pebbles": 60, "shadow_size": 1024, "shadow_distance": 110.0, "render_scale": 0.75,
+		"name": "Low", "blades": 1900, "clover": 560, "flowers": 150, "motes": 60, "drizzle": 70,
+		"pebbles": 160, "shadow_size": 1024, "shadow_distance": 110.0, "render_scale": 0.75,
 		"msaa": 0, "dof": false, "glow": false, "grass_shadows": false,
 	},
 	QualityTier.MEDIUM: {
-		"name": "Balanced", "blades": 1800, "clover": 560, "flowers": 150, "motes": 120, "drizzle": 130,
-		"pebbles": 120, "shadow_size": 2048, "shadow_distance": 170.0, "render_scale": 0.9,
+		"name": "Balanced", "blades": 4600, "clover": 1450, "flowers": 380, "motes": 120, "drizzle": 130,
+		"pebbles": 320, "shadow_size": 2048, "shadow_distance": 170.0, "render_scale": 0.9,
 		"msaa": 1, "dof": false, "glow": true, "grass_shadows": false,
 	},
 	QualityTier.HIGH: {
-		"name": "Lush", "blades": 3200, "clover": 980, "flowers": 280, "motes": 180, "drizzle": 200,
-		"pebbles": 200, "shadow_size": 4096, "shadow_distance": 230.0, "render_scale": 1.0,
+		"name": "Lush", "blades": 8200, "clover": 2500, "flowers": 700, "motes": 180, "drizzle": 200,
+		"pebbles": 520, "shadow_size": 4096, "shadow_distance": 230.0, "render_scale": 1.0,
 		"msaa": 2, "dof": true, "glow": true, "grass_shadows": true,
 	},
 }

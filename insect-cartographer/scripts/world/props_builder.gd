@@ -18,7 +18,7 @@ var _matte: StandardMaterial3D
 var _stone: StandardMaterial3D
 var _brass: StandardMaterial3D
 var _foliage: Material
-var _pebbles: MultiMeshInstance3D
+var _pebbles: ChunkedScatter
 
 
 func _init() -> void:
@@ -36,7 +36,12 @@ func apply_settings(quality: int, reduced_motion: bool) -> void:
 	for drop: DewdropNode in _dewdrops:
 		drop.set_reduced_motion(reduced_motion)
 	if _pebbles != null:
-		_pebbles.multimesh.visible_instance_count = int(GameConfig.get_quality_params(quality)["pebbles"])
+		_pebbles.density = float(GameConfig.get_quality_params(quality)["pebbles"]) / float(_pebbles.total())
+
+
+## Thins far pebbles. Called a few times a second with the camera position.
+func focus(at: Vector2) -> void:
+	_pebbles.focus(at)
 
 
 func build_moss_camp(origin: Vector3) -> Node3D:
@@ -303,35 +308,33 @@ static func _wing_normal(p: Vector3) -> Vector3:
 	return Vector3(p.x / 19.4, (p.y - 8.6) / 60.8, (p.z + 1.0) / 6.8).normalized() if p.distance_to(Vector3(0.0, 8.6, -1.0)) > 0.01 else Vector3.BACK
 
 
-func scatter_micro_props(height_fn: Callable, world_half: float, exclusions: Array[Vector3], seed_val: int, quality: int) -> void:
+func scatter_micro_props(height_fn: Callable, world_half: float, exclusions: Array[Vector3], mask: ClearMask, seed_val: int) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_val
-	var half: float = world_half - 12.0
+	var half: float = world_half - 16.0
 	var most: int = int(GameConfig.get_quality_params(GameConfig.QualityTier.HIGH)["pebbles"])
 	var rock: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_rock(rock, Vector3.ZERO, Vector3(1.0, 0.65, 0.85), 5, Color.WHITE, 8, 5)
-	var multi: MultiMesh = MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.mesh = rock.to_mesh()
-	multi.instance_count = most
-	for i: int in most:
-		var spot: Vector2 = _free_spot(rng, half, exclusions)
+	var transforms: Array[Transform3D] = []
+	var colors: PackedColorArray = PackedColorArray()
+	while transforms.size() < most:
+		var spot: Vector2 = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+		if mask.is_blocked(spot.x, spot.y):
+			continue
 		var size: float = rng.randf_range(0.35, 1.1)
-		multi.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(spot.x, float(height_fn.call(spot.x, spot.y)) + size * 0.2, spot.y)))
-		multi.set_instance_color(i, Color("b5aa92").lerp(Color("7f7565"), rng.randf()))
-	_pebbles = MultiMeshInstance3D.new()
+		transforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(spot.x, float(height_fn.call(spot.x, spot.y)) + size * 0.2, spot.y)))
+		colors.append(Color("b5aa92").lerp(Color("7f7565"), rng.randf()))
+	_pebbles = ChunkedScatter.new()
 	_pebbles.name = "Pebbles"
-	_pebbles.multimesh = multi
-	_pebbles.material_override = _stone
-	_pebbles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pebbles.far_share = 0.0
 	add_child(_pebbles)
-	multi.visible_instance_count = int(GameConfig.get_quality_params(quality)["pebbles"])
+	_pebbles.build(rock.to_mesh(), _stone, transforms, colors, 1.0)
+	_pebbles.set_shadows(false)
 
-	for i: int in 9:
+	for i: int in 22:
 		var spot: Vector2 = _free_spot(rng, half, exclusions)
 		_build_toadstool(i, Vector3(spot.x, float(height_fn.call(spot.x, spot.y)), spot.y), rng.randf_range(5.0, 12.0), rng)
-	for i: int in 7:
+	for i: int in 18:
 		var spot: Vector2 = _free_spot(rng, half, exclusions)
 		var angle: float = rng.randf() * TAU
 		var reach: float = rng.randf_range(7.0, 15.0)
@@ -343,9 +346,10 @@ func scatter_micro_props(height_fn: Callable, world_half: float, exclusions: Arr
 			line.append(Vector3(x, float(height_fn.call(x, z)) + 0.55 + 0.35 * sin(float(s) * 2.0), z))
 		var twig: MeshUtils.Soup = MeshUtils.Soup.new()
 		MeshUtils.add_tube(twig, line, PackedFloat32Array([0.7, 0.85, 0.75, 0.45]), 8, Color("5d4632"), Color("8b6d4e"))
-		MeshUtils.add_solid(self, twig.to_mesh(), _matte, "Twig%d" % i, GameConfig.SurfaceType.DRY_WOOD)
-	for i: int in 4:
-		var spot: Vector2 = _free_spot(rng, half * 0.6, exclusions)
+		var stick: StaticBody3D = MeshUtils.add_solid(self, twig.to_mesh(), _matte, "Twig%d" % i, GameConfig.SurfaceType.DRY_WOOD)
+		(stick.get_node(^"Mesh") as MeshInstance3D).visibility_range_end = 140.0
+	for i: int in 12:
+		var spot: Vector2 = _free_spot(rng, half * 0.92, exclusions)
 		_add_dew(self, Vector3(spot.x, float(height_fn.call(spot.x, spot.y)) + 1.2, spot.y), rng.randf_range(1.3, 1.9), 0.5, true)
 
 

@@ -8,6 +8,7 @@ signal landed(impact: float)
 signal dew_splashed(amount: float)
 signal rescued
 signal jumped
+signal puffed
 
 enum MoveState { SURFACE, SILK_WALK, AIRBORNE, RAPPEL, SURVEY, TUCK }
 
@@ -22,6 +23,11 @@ const GLIDE_BRAKE: float = 900.0
 const RAPPEL_SPEED: float = 18.0
 const RAPPEL_MAX: float = 90.0
 const DEW_SPOOL_REFILL: float = 25.0
+const PUFF_SPEED: float = 62.0
+const PUFF_LIFT: float = 50.0
+## How much faster silk runs when it slopes down.
+const ZIP_BOOST: float = 2.4
+const SHADOW_REACH: float = 130.0
 
 var move_state: MoveState = MoveState.AIRBORNE
 var current_up: Vector3 = Vector3.UP
@@ -44,6 +50,12 @@ var area_bounds: AABB = AABB()
 var floor_y: float = GameConfig.RESCUE_Y
 var tuck_time: float = 0.0
 var still_time: float = 0.0
+## The bombardier trick: one burst per jump, learned from Cinder.
+var puff_known: bool = false
+## Millimetres slid down sloping silk since the last read.
+var zip_distance: float = 0.0
+## What the feet are on, or null. Moving ground uses it to carry the beetle.
+var ground_body: Object = null
 
 var _cam: MacroCamera
 var _silk: SilkManager
@@ -78,6 +90,9 @@ var _swing_vel: Vector2 = Vector2.ZERO
 var _survey_beacon: Sketchable
 var _survey_progress: float = 0.0
 var _survey_from: MoveState = MoveState.SURFACE
+var _puff_ready: bool = true
+var _shadow: MeshInstance3D
+var _shadow_material: StandardMaterial3D
 
 
 func _init() -> void:
@@ -109,6 +124,7 @@ func _ready() -> void:
 	thread_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_thread.material_override = thread_material
 	add_child(_thread)
+	_build_shadow()
 
 
 ## `silk` may be null: the beetle then simply has no lines to walk on.
@@ -145,6 +161,20 @@ func get_survey_target() -> Sketchable:
 
 func can_rappel() -> bool:
 	return move_state == MoveState.SILK_WALK or (move_state == MoveState.SURFACE and _normal.y < 0.25)
+
+
+func can_puff() -> bool:
+	return puff_known and _puff_ready and move_state == MoveState.AIRBORNE and _air_time > 0.08
+
+
+## Moves the beetle with the ground under it.
+func ride(step: Vector3) -> void:
+	global_position += step
+	_rig_pos += step
+
+
+func set_paint(colors: Array) -> void:
+	_rig.set_paint(colors)
 
 
 func walk_speed() -> float:
@@ -220,6 +250,7 @@ func _place_on_ground(pos: Vector3) -> bool:
 	_normal = _hit.normal
 	current_up = _normal
 	surface_type = SurfaceMeta.read(_hit.collider)
+	ground_body = _hit.collider
 	global_position = _hit.position + _normal * GameConfig.GROUND_CLEARANCE
 	_ref_fwd = MathNoise.tangent(_ref_fwd, _normal, MathNoise.any_tangent(_normal))
 	current_fwd = MathNoise.tangent(current_fwd, _normal, _ref_fwd)
@@ -363,6 +394,7 @@ func _stand_on_hit() -> void:
 	_ref_fwd = MathNoise.tangent(turn * _ref_fwd, new_normal, current_fwd)
 	_normal = new_normal
 	surface_type = SurfaceMeta.read(_hit.collider)
+	ground_body = _hit.collider
 	global_position = _hit.position + new_normal * GameConfig.GROUND_CLEARANCE
 
 
@@ -395,6 +427,8 @@ func _tick_air(delta: float) -> void:
 	_air_time += delta
 	if _coyote > 0.0 and _jump_buffer > 0.0:
 		_jump()
+	if can_puff() and _router.consume_pressed(&"rappel"):
+		_puff()
 	var gliding: bool = is_gliding()
 	velocity.y -= GameConfig.GRAVITY_ACCEL * delta
 	var cap: float = glide_fall if gliding else GameConfig.TERMINAL_FALL_SPEED
@@ -424,6 +458,17 @@ func _tick_air(delta: float) -> void:
 	_land(collision)
 
 
+func _puff() -> void:
+	_puff_ready = false
+	_coyote = 0.0
+	var dir: Vector3 = _move_dir if _move_amount > 0.2 else MathNoise.tangent(current_fwd, Vector3.UP, Vector3.FORWARD)
+	velocity = dir * PUFF_SPEED + Vector3.UP * PUFF_LIFT
+	current_fwd = dir
+	if _cam != null:
+		_cam.add_trauma(0.3)
+	puffed.emit()
+
+
 func _land(collision: KinematicCollision3D) -> void:
 	var impact: float = maxf(-velocity.dot(collision.get_normal()), 0.0)
 	# Trimesh edges can report a blended normal, so confirm the face with a ray.
@@ -437,6 +482,7 @@ func _land(collision: KinematicCollision3D) -> void:
 		_normal = collision.get_normal()
 		surface_type = SurfaceMeta.read(collision.get_collider())
 		global_position = contact + _normal * GameConfig.GROUND_CLEARANCE
+	ground_body = collision.get_collider()
 	velocity = (velocity - _normal * velocity.dot(_normal)) * 0.45
 	velocity = velocity.limit_length(walk_speed())
 	current_fwd = MathNoise.tangent(current_fwd, _normal, MathNoise.any_tangent(_normal))
@@ -497,6 +543,11 @@ func _tick_silk(delta: float) -> void:
 	along = 0.0 if absf(along) < 0.2 else along
 	var speed: float = walk_speed() * float(GameConfig.get_surface_params(GameConfig.SurfaceType.SILK_LINE)["speed_mult"])
 	var advance: float = along * _move_amount * speed
+	var descent: float = -tangent.y * signf(advance)
+	var boost: float = 1.0 + ZIP_BOOST * smoothstep(0.10, 0.45, descent) if absf(advance) > 0.5 else 1.0
+	advance *= boost
+	if boost > 1.25:
+		zip_distance += absf(velocity.dot(tangent)) * delta
 	velocity = velocity.lerp(tangent * advance, MathNoise.damp(12.0, delta))
 	_line_t += velocity.dot(tangent) * delta / maxf(_line.span_length, 1.0)
 	if (_line_t <= 0.0 and advance < 0.0) or (_line_t >= 1.0 and advance > 0.0):
@@ -673,6 +724,10 @@ func _set_state(next: MoveState) -> void:
 		tuck_time = 0.0
 	if next == MoveState.SURFACE:
 		float_time = 0.0
+	if next == MoveState.SURFACE or next == MoveState.SILK_WALK:
+		_puff_ready = true
+	if next == MoveState.AIRBORNE or next == MoveState.SILK_WALK or next == MoveState.RAPPEL:
+		ground_body = null
 	if next == MoveState.AIRBORNE:
 		_air_time = 0.0
 		_normal = Vector3.UP
@@ -722,7 +777,48 @@ func _update_presentation(delta: float) -> void:
 	_rig.tucked = move_state == MoveState.TUCK
 	if _rig.update_rig(delta, velocity.length(), on_feet or move_state == MoveState.TUCK, is_gliding() or float_time > 0.0, wetness):
 		ProceduralAudio.play_footstep(surface_type, 0.45)
+	_place_shadow()
 	var sheltered: float = clampf(-_normal.y, 0.0, 1.0) * 0.8
 	WindSystem.set_occlusion(lerpf(WindSystem.current_occlusion, sheltered, MathNoise.damp(3.0, delta)), sheltered)
 	WindSystem.update_player_pos(global_position)
 	ProceduralAudio.update_wind_bed(WindSystem.get_exposed_factor(global_position), WindSystem.current_muffle)
+
+
+# A soft spot straight below. On foot it grounds the beetle, and in the air it
+# shows where a jump will land.
+func _build_shadow() -> void:
+	_shadow = MeshInstance3D.new()
+	_shadow.name = "LandingShadow"
+	_shadow.top_level = true
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * 5.2
+	quad.orientation = PlaneMesh.FACE_Y
+	_shadow.mesh = quad
+	_shadow_material = StandardMaterial3D.new()
+	_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shadow_material.albedo_texture = SkyHazards._soft_disc()
+	_shadow.material_override = _shadow_material
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shadow)
+
+
+func _place_shadow() -> void:
+	var airborne: bool = move_state == MoveState.AIRBORNE or move_state == MoveState.RAPPEL or move_state == MoveState.SILK_WALK
+	var at: Vector3 = global_position - current_up * (GameConfig.GROUND_CLEARANCE - 0.12)
+	var up: Vector3 = current_up
+	var dark: float = 0.42
+	var size: float = 0.85
+	if airborne:
+		_shadow.visible = _ray(global_position, global_position + Vector3.DOWN * SHADOW_REACH)
+		if not _shadow.visible:
+			return
+		up = _hit.normal
+		at = _hit.position + up * 0.14
+		var fall: float = clampf(global_position.distance_to(at) / SHADOW_REACH, 0.0, 1.0)
+		dark = lerpf(0.62, 0.30, fall)
+		size = lerpf(0.8, 1.5, fall)
+	_shadow.visible = true
+	var side: Vector3 = MathNoise.any_tangent(up)
+	_shadow.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled(Vector3.ONE * size), at)
+	_shadow_material.albedo_color = Color(0.04, 0.05, 0.03, dark)

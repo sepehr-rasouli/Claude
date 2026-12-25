@@ -17,6 +17,9 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"vol_music": 0.6,
 	"walk_speed": 1.0,
 	"peaceful": false,
+	"fps_cap": 60,
+	"auto_resolution": true,
+	"show_fps": false,
 }
 
 var data: Dictionary = _default_data()
@@ -207,7 +210,7 @@ static func _default_data() -> Dictionary:
 static func default_game() -> Dictionary:
 	return {
 		"started": false, "ink": 0, "earned": 0, "hearts": GameConfig.MAX_HEARTS, "mood": 0, "milestones": 0, "tracked": "",
-		"guide": [], "feats": [], "flags": [], "upgrades": {}, "quests": {}, "stats": {}, "trials": {},
+		"guide": [], "feats": [], "flags": [], "upgrades": {}, "quests": {}, "stats": {}, "trials": {}, "board": [], "paint": "emerald", "paints": ["emerald"],
 	}
 
 

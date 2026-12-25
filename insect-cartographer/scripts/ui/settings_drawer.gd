@@ -16,6 +16,7 @@ var _first_button: Button
 var _sliders: Dictionary[String, HSlider] = {}
 var _toggles: Dictionary[String, CheckButton] = {}
 var _quality: OptionButton
+var _fps: OptionButton
 var _syncing: bool = false
 
 
@@ -76,6 +77,7 @@ func _sync_from_save() -> void:
 	for key: String in _toggles:
 		_toggles[key].button_pressed = bool(SaveManager.get_setting(key, false))
 	_quality.select(clampi(int(SaveManager.get_setting("graphics_quality", 1)), 0, 2))
+	_fps.select(1 if int(SaveManager.get_setting("fps_cap", 60)) == 30 else 0)
 	_syncing = false
 
 
@@ -114,6 +116,15 @@ func _build_ui() -> void:
 		_quality.add_item(str(GameConfig.get_quality_params(tier)["name"]), tier)
 	_quality.item_selected.connect(func(index: int) -> void: _change("graphics_quality", index))
 	quality_row.add_child(_quality)
+	var fps_row: HBoxContainer = _add_row(column, "Frame rate")
+	_fps = OptionButton.new()
+	_fps.custom_minimum_size = Vector2(190.0, 48.0)
+	_fps.add_item("60, smoother", 60)
+	_fps.add_item("30, cooler", 30)
+	_fps.item_selected.connect(func(index: int) -> void: _change("fps_cap", 30 if index == 1 else 60))
+	fps_row.add_child(_fps)
+	_add_toggle(column, "Lower sharpness to stay smooth", "auto_resolution")
+	_add_toggle(column, "Show frames per second", "show_fps")
 	_add_slider(column, "Master volume", "vol_master", 0.0, 1.0)
 	_add_slider(column, "Music volume", "vol_music", 0.0, 1.0)
 	_add_slider(column, "Wind volume", "vol_ambience", 0.0, 1.0)

@@ -10,7 +10,9 @@ signal pollinated(index: int)
 signal lantern_lit(index: int)
 signal larva_home
 
-const BEADS: int = 44
+const BEADS: int = 116
+## Things further away than this are left as they are.
+const WAKE: float = 95.0
 const BEAD_REACH: float = 3.0
 const BOUNCE_SPEED: float = 118.0
 const UPDRAFT_RADIUS: float = 7.5
@@ -40,7 +42,7 @@ var _bounce_lock: float = 0.0
 var _down: Array[Node3D] = []
 var _down_wait: Array[float] = []
 var _parachute: Node3D
-var _columns: MultiMeshInstance3D
+var _columns: Array[MultiMeshInstance3D] = []
 var _seeds: Array[Node3D] = []
 var _letters: Array[Node3D] = []
 var _lanterns: Array[Node3D] = []
@@ -140,6 +142,8 @@ func give_glow() -> void:
 func respawn_beads() -> void:
 	for i: int in BEADS:
 		_bead_live[i] = 1
+		if _beads != null:
+			_pose_bead(i)
 
 
 ## Drops carried things, after a faint.
@@ -209,14 +213,23 @@ func _physics_process(delta: float) -> void:
 
 func _tick_beads(at: Vector3) -> void:
 	for i: int in BEADS:
+		if _bead_live[i] == 0:
+			continue
 		var home: Vector3 = _bead_home[i]
-		var live: bool = _bead_live[i] == 1
-		if live and at.distance_squared_to(home) < BEAD_REACH * BEAD_REACH:
+		var gap: float = at.distance_squared_to(home)
+		if gap > WAKE * WAKE:
+			continue
+		if gap < BEAD_REACH * BEAD_REACH:
 			_bead_live[i] = 0
-			live = false
 			collected.emit("bead", i, home)
-		var size: float = 1.0 if live else 0.0001
-		_beads.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _time * 2.0 + float(i)).scaled(Vector3.ONE * size), home + Vector3.UP * 0.25 * sin(_time * 2.4 + float(i))))
+		_pose_bead(i)
+
+
+func _pose_bead(i: int) -> void:
+	var home: Vector3 = _bead_home[i]
+	var live: bool = _bead_live[i] == 1
+	var size: float = 1.0 if live else 0.0001
+	_beads.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _time * 2.0 + float(i)).scaled(Vector3.ONE * size), home + Vector3.UP * 0.25 * sin(_time * 2.4 + float(i))))
 
 
 func _build_beads(clearings: Array[Vector3]) -> void:
@@ -225,7 +238,7 @@ func _build_beads(clearings: Array[Vector3]) -> void:
 	var count: int = 0
 	while count < BEADS:
 		# Short arcs of four, so one bead leads to the next.
-		var spot: Vector2 = PropsBuilder._free_spot(rng, 112.0, clearings)
+		var spot: Vector2 = PropsBuilder._free_spot(rng, 205.0, clearings)
 		var heading: float = rng.randf() * TAU
 		for i: int in 4:
 			_bead_home.append(_at(spot, 1.7))
@@ -258,12 +271,15 @@ func _build_beads(clearings: Array[Vector3]) -> void:
 	material.emission = Color(0.16, 0.14, 0.12)
 	_beads.material_override = material
 	add_child(_beads)
+	respawn_beads()
 
 
 # --- Bounce flowers --------------------------------------------------------
 
 func _tick_flowers(at: Vector3, delta: float) -> void:
 	for i: int in _flowers.size():
+		if at.distance_squared_to(_flowers[i].position) > WAKE * WAKE:
+			continue
 		_flower_squash[i] = move_toward(_flower_squash[i], 0.0, delta * 2.2)
 		var spring: float = 1.0 - 0.35 * _flower_squash[i] * cos(_flower_squash[i] * 14.0)
 		_flowers[i].get_node(^"Petals").scale = Vector3(1.0, spring, 1.0) * (1.0 if _bloomed[i] else 0.86)
@@ -344,18 +360,19 @@ func _tick_air(at: Vector3, delta: float) -> void:
 
 
 func _pose_columns(at: Vector3) -> void:
-	var index: int = 0
-	for spot: Vector2 in LawnLayout.UPDRAFTS:
+	for index: int in _columns.size():
+		var spot: Vector2 = LawnLayout.UPDRAFTS[index]
 		var near: bool = Vector2(at.x, at.z).distance_to(spot) < 110.0
-		var base: Vector3 = _at(spot, 0.0) if near else Vector3.DOWN * 500.0
+		_columns[index].visible = near
+		if not near:
+			continue
 		for i: int in SPECKS_PER_COLUMN:
 			var seed_a: float = MathNoise.hash01(i, index, 12)
 			var u: float = fposmod(_time * 0.22 * (0.7 + 0.6 * seed_a) + seed_a * 7.0, 1.0)
 			var angle: float = seed_a * TAU + u * 7.0
 			var r: float = UPDRAFT_RADIUS * (0.35 + 0.55 * MathNoise.hash01(i, index, 13))
 			var size: float = 0.95 * minf(u * 9.0, 1.0) * (1.0 - u * u)
-			_columns.multimesh.set_instance_transform(index * SPECKS_PER_COLUMN + i, Transform3D(Basis.from_scale(Vector3(size, size * 3.0, size).maxf(0.001)), base + Vector3(cos(angle) * r, u * UPDRAFT_HEIGHT, sin(angle) * r)))
-		index += 1
+			_columns[index].multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size, size * 3.0, size).maxf(0.001)), Vector3(cos(angle) * r, u * UPDRAFT_HEIGHT, sin(angle) * r)))
 
 
 func _build_columns() -> void:
@@ -364,19 +381,22 @@ func _build_columns() -> void:
 	speck.height = 1.0
 	speck.radial_segments = 6
 	speck.rings = 3
-	var multi: MultiMesh = MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = speck
-	multi.instance_count = SPECKS_PER_COLUMN * LawnLayout.UPDRAFTS.size()
-	multi.custom_aabb = AABB(Vector3.ONE * -300.0, Vector3.ONE * 600.0)
-	_columns = MultiMeshInstance3D.new()
-	_columns.name = "Updrafts"
-	_columns.multimesh = multi
 	var material: StandardMaterial3D = _bright(Color(1.0, 0.86, 0.42, 0.75))
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_columns.material_override = material
-	_columns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_columns)
+	for spot: Vector2 in LawnLayout.UPDRAFTS:
+		var multi: MultiMesh = MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = speck
+		multi.instance_count = SPECKS_PER_COLUMN
+		multi.custom_aabb = AABB(Vector3(-UPDRAFT_RADIUS, -2.0, -UPDRAFT_RADIUS), Vector3(UPDRAFT_RADIUS * 2.0, UPDRAFT_HEIGHT + 6.0, UPDRAFT_RADIUS * 2.0))
+		var column: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		column.name = "Updraft%d" % _columns.size()
+		column.multimesh = multi
+		column.material_override = material
+		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		column.position = _at(spot, 0.0)
+		add_child(column)
+		_columns.append(column)
 	# A sun-warmed slate shows where each column starts.
 	for spot: Vector2 in LawnLayout.UPDRAFTS:
 		var slate: MeshUtils.Soup = MeshUtils.Soup.new()

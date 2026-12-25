@@ -3,7 +3,7 @@ extends WorldRoot
 ## The finished lawn: scenery, weather, a starter bridge between the Twin Silk
 ## Posts, and the full game run by GameDirector.
 
-const TERRAIN_RES: int = 56
+const TERRAIN_RES: int = 96
 const SEED: int = 1207
 const MOOD_SECONDS: float = 150.0
 # x, z, height, lean, yaw
@@ -16,7 +16,7 @@ const HERO_BLADES: Array[Array] = [
 
 const INTRO: Array[String] = [
 	"To the bearer of this pen: congratulations, you are now a cartographer.",
-	"Your lawn is two hundred and eighty millimetres wide and entirely unmapped. Bring us all of it.",
+	"Your lawn is four hundred and eighty millimetres wide and entirely unmapped. Bring us all of it.",
 	"Ask for Bramble, at the moss camp. You will know her by the shell. Look for the yellow mark.",
 ]
 
@@ -25,9 +25,11 @@ var show_title: bool = true
 var weather: WeatherAtmosphere
 var props: PropsBuilder
 var grass: GrassField
+var outlands: OutlandsBuilder
 
 var _post_tops: Array[Vector3] = []
 var _wetness: float = -1.0
+var _far_wait: float = 0.0
 var _clearings: Array[Vector3] = []
 
 var director: GameDirector
@@ -47,6 +49,7 @@ func get_scene_refs() -> Dictionary:
 	refs["weather"] = weather
 	refs["props"] = props
 	refs["grass"] = grass
+	refs["outlands"] = outlands
 	refs["director"] = director
 	refs["dialogue"] = dialogue
 	refs["journal"] = journal
@@ -71,6 +74,10 @@ func _build_scenery() -> void:
 	props.build_bark_arch(_ground(LandmarkData.position_of("bark_overhang")))
 	_post_tops = props.build_silk_wayposts(_ground(LandmarkData.SILK_POST_A), _ground(LandmarkData.SILK_POST_B))
 	props.build_curio_shrine(_ground(LandmarkData.position_of("curio_elytra")))
+	outlands = OutlandsBuilder.new()
+	outlands.name = "Outlands"
+	add_child(outlands)
+	outlands.build(sample_height, props.beacon_points)
 	var clearings: Array[Vector3] = LandmarkData.exclusions()
 	clearings.append_array(LawnLayout.exclusions())
 	var placements: Array[Dictionary] = []
@@ -78,13 +85,14 @@ func _build_scenery() -> void:
 		placements.append({"pos": Vector2(row[0], row[1]), "height": row[2], "lean": row[3], "yaw": row[4]})
 		clearings.append(Vector3(float(row[0]), float(row[1]), 4.0))
 	_clearings = clearings
-	props.scatter_micro_props(sample_height, WORLD_HALF, clearings, SEED, GameConfig.QualityTier.MEDIUM)
+	var mask: ClearMask = ClearMask.new(clearings)
+	props.scatter_micro_props(sample_height, WORLD_HALF, clearings, mask, SEED)
 	props.build_garden_giants(sample_height)
 
 	grass = GrassField.new()
 	grass.name = "GrassField"
 	add_child(grass)
-	grass.build(sample_height, clearings, SEED)
+	grass.build(sample_height, mask, SEED)
 	grass.build_hero_blades(sample_height, placements)
 
 	for entry: Dictionary in LandmarkData.LANDMARKS:
@@ -137,6 +145,10 @@ func _restore_progress() -> void:
 	director.setup(self, _clearings)
 	director.dialogue_requested.connect(_on_dialogue)
 	director.card_requested.connect(_on_card)
+	director.board_requested.connect(func() -> void:
+		journal.open_journal(0)
+		_sync_pause_state())
+	herbarium_map.travel_requested.connect(_on_travel)
 	checkpoint_beacon_discovered.connect(func(id: String, _title: String) -> void: director.on_landmark(id))
 	journal.attach_dependencies(director)
 
@@ -149,7 +161,7 @@ func _place_player() -> void:
 		return
 	var game: Dictionary = SaveManager.get_game()
 	var has_save: bool = bool(game["started"]) or _count_found() > 0
-	var status: String = "%d of 7 places, %d of %d sketches, %d ink" % [_count_found(), (game["guide"] as Array).size(), GuideData.ENTRIES.size(), int(game["ink"])]
+	var status: String = "%d of %d places, %d of %d sketches, %d ink" % [_count_found(), _beacons.size(), (game["guide"] as Array).size(), GuideData.ENTRIES.size(), int(game["ink"])]
 	hud.show_toast("", "", 0.0)
 	camera.set_orbit_angles(1.3, 0.13)
 	camera.h_offset = -3.4
@@ -228,7 +240,13 @@ func _on_toggle_map() -> void:
 	if goal.is_finite() and not director.on_the_gap:
 		marks.append({"pos": Vector2(goal.x, goal.z), "color": UiKit.RUST, "text": ""})
 	herbarium_map.set_marks(marks)
+	herbarium_map.travel_note = director.get_travel_problem()
 	super()
+
+
+func _on_travel(id: String) -> void:
+	herbarium_map.close_map()
+	director.travel(id)
 
 
 func _on_pause_requested() -> void:
@@ -251,7 +269,12 @@ func _apply_scene_settings(quality: int, reduced_motion: bool) -> void:
 		director.apply_upgrades()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_far_wait -= delta
+	if _far_wait <= 0.0:
+		_far_wait = 0.4
+		props.focus(Vector2(camera.global_position.x, camera.global_position.z))
+		outlands.set_darkness(weather.get_darkness())
 	var wet: float = weather.get_ground_wetness()
 	if absf(wet - _wetness) < 0.004:
 		return

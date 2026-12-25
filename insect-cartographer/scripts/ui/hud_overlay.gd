@@ -21,13 +21,14 @@ const FEED_SHOWN: int = 3
 ## 0 is clear, 1 is black.
 var fade: float = 0.0
 var journal_enabled: bool = false
+var show_fps: bool = false
 
 var _router: InputRouter
 var _player: BugController
 var _silk: SilkManager
 var _canvas: Control
 var _found: int = 0
-var _total: int = 7
+var _total: int = 13
 var _toast_title: String = ""
 var _toast_subtitle: String = ""
 var _toast_left: float = 0.0
@@ -191,7 +192,7 @@ func _is_shown(action: StringName) -> bool:
 		REEL:
 			return _silk != null and (_silk.get_line_count() > 0 or _silk.has_pending_anchor())
 		RAPPEL:
-			return _player.can_rappel() or _can_tuck() or _player.move_state == BugController.MoveState.RAPPEL
+			return _player.can_rappel() or _can_tuck() or _player.can_puff() or _player.move_state == BugController.MoveState.RAPPEL
 		SILK:
 			return _silk != null
 	return true
@@ -268,6 +269,8 @@ func _draw_hud() -> void:
 	_draw_toast()
 	_draw_warning()
 	_draw_trial()
+	if show_fps:
+		_outlined("%d fps" % Engine.get_frames_per_second(), Vector2(_canvas.size.x * 0.5, _canvas.size.y - _margins.w - 74.0), 16)
 	var dark: float = maxf(fade, _fade_out / _fade_span)
 	if dark > 0.0:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.07, 0.05, 0.03, dark))
@@ -494,6 +497,11 @@ func _draw_button(action: StringName) -> void:
 		REEL:
 			_canvas.draw_arc(at, s * 0.9, -PI * 0.4, PI * 1.3, 24, ink, 3.5, true)
 			_canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(s * 0.85, -s * 1.15), at + Vector2(s * 0.65, -s * 0.30), at + Vector2(-s * 0.15, -s * 0.95)]), ink)
+		RAPPEL when _player.can_puff():
+			for i: int in 3:
+				var out: Vector2 = Vector2.from_angle(PI + 0.55 * (float(i) - 1.0))
+				_canvas.draw_line(at + out * s * 0.2, at + out * s * 1.15, UiKit.RUST, 3.5, true)
+			_canvas.draw_circle(at + Vector2(s * 0.55, 0.0), s * 0.5, ink)
 		RAPPEL when _can_tuck():
 			_canvas.draw_arc(at + Vector2(0.0, s * 0.45), s * 1.05, PI, TAU, 24, ink, 3.5, true)
 			_canvas.draw_line(at + Vector2(-s * 1.2, s * 0.5), at + Vector2(s * 1.2, s * 0.5), ink, 3.5, true)
@@ -532,6 +540,8 @@ func _draw_prompt() -> void:
 		text = "Hold %s to %s %s" % ["the pen" if touch else "E", "sketch" if target is Critter or target is JumpingSpider else "chart", target.title]
 	elif _player.move_state == BugController.MoveState.RAPPEL:
 		text = "Stick down to descend, up to climb, jump to let go" if touch else "S descend, W climb, Space let go"
+	elif _player.can_puff() and not touch:
+		text = "C to puff"
 	elif _player.can_rappel() and not touch:
 		text = "C to hang from a thread"
 	elif _hint_left > 0.0 and not touch:

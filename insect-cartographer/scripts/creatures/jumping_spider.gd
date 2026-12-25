@@ -89,6 +89,14 @@ func complete_discovery() -> void:
 		sketched.emit("spider")
 
 
+## Sits down for a while: a puff in the face.
+func stun() -> void:
+	if hunt == Hunt.SNARED:
+		return
+	position.y = _height_fn.call(position.x, position.z)
+	_set_hunt(Hunt.RECOVER, 6.0)
+
+
 func is_hunting() -> bool:
 	return hunt == Hunt.STALK or hunt == Hunt.CROUCH or hunt == Hunt.POUNCE
 

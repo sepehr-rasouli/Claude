@@ -1,29 +1,74 @@
 class_name GrassField
 extends Node3D
-## Scattered blades, clover and flowers as MultiMeshes without colliders, plus
-## a few tall hero blades the beetle can climb.
+## Scattered blades, clover and flowers without colliders, plus a few tall hero
+## blades the beetle can climb. Drawing is split into blocks (ChunkedScatter).
 
-const SCATTER_HALF: float = 134.0
+const SCATTER_HALF: float = 230.0
 const HERO_SEGMENTS: int = 11
 const HERO_THICKNESS: float = 0.8
+const FOCUS_SECONDS: float = 0.35
 
-var _blades: MultiMeshInstance3D
-var _clover: MultiMeshInstance3D
-var _flowers: MultiMeshInstance3D
+var _blades: ChunkedScatter
+var _clover: ChunkedScatter
+var _flowers: ChunkedScatter
 var _sway_materials: Array[Material] = []
 var _heroes: Array[StaticBody3D] = []
+var _height_fn: Callable
+var _mask: ClearMask
+var _seed: int = 0
+var _built_for: int = -1
+var _focus_wait: float = 0.0
+var _blade_sway: Material
+var _clover_sway: Material
+var _flower_sway: Material
 
 
-## `height_fn` is Callable(x: float, z: float) -> float. `exclusions` holds
-## (x, z, radius) circles to keep clear.
-func build(height_fn: Callable, exclusions: Array[Vector3], seed_val: int) -> void:
-	var most: Dictionary = GameConfig.get_quality_params(GameConfig.QualityTier.HIGH)
-	_blades = _scatter("Blades", _blade_mesh(), _sway_material(2.4, 0.0), int(most["blades"]), height_fn, exclusions, seed_val, Vector2(0.55, 1.5),
+## `height_fn` is Callable(x: float, z: float) -> float. The plants themselves
+## are placed by apply_settings(), which knows how many the device can draw.
+func build(height_fn: Callable, mask: ClearMask, seed_val: int) -> void:
+	_height_fn = height_fn
+	_mask = mask
+	_seed = seed_val
+	_blade_sway = _sway_material(2.4, 0.0)
+	_clover_sway = _sway_material(0.7, 0.0)
+	_flower_sway = _sway_material(1.3, 0.0)
+
+
+func _plant(quality: int) -> void:
+	for old: ChunkedScatter in [_blades, _clover, _flowers]:
+		if old != null:
+			remove_child(old)
+			old.queue_free()
+	_built_for = quality
+	var params: Dictionary = GameConfig.get_quality_params(quality)
+	_blades = _scatter("Blades", _blade_mesh(), _blade_sway, int(params["blades"]), _seed, Vector2(0.55, 1.5),
 		[Color("86a83c"), Color("a5bd4c"), Color("6c9238"), Color("c4c75e")])
-	_clover = _scatter("Clover", _clover_mesh(), _sway_material(0.7, 0.0), int(most["clover"]), height_fn, exclusions, seed_val + 101, Vector2(0.7, 1.5),
+	_clover = _scatter("Clover", _clover_mesh(), _clover_sway, int(params["clover"]), _seed + 101, Vector2(0.7, 1.5),
 		[Color("6fa052"), Color("8ab75e"), Color("5a8f4c")])
-	_flowers = _scatter("Flowers", _flower_mesh(), _sway_material(1.3, 0.0), int(most["flowers"]), height_fn, exclusions, seed_val + 202, Vector2(0.8, 1.5),
+	_flowers = _scatter("Flowers", _flower_mesh(), _flower_sway, int(params["flowers"]), _seed + 202, Vector2(0.8, 1.5),
 		[Color("fff3dc"), Color("f4d35e"), Color("d8b4e8"), Color("f2a7a0")])
+	_clover.far_share = 0.0
+	_flowers.far_share = 0.0
+
+
+func _process(delta: float) -> void:
+	_focus_wait -= delta
+	if _focus_wait > 0.0 or _blades == null:
+		return
+	_focus_wait = FOCUS_SECONDS
+	var lens: Camera3D = get_viewport().get_camera_3d()
+	if lens != null:
+		focus(Vector2(lens.global_position.x, lens.global_position.z))
+
+
+func focus(at: Vector2) -> void:
+	for scatter: ChunkedScatter in [_blades, _clover, _flowers]:
+		scatter.focus(at)
+
+
+## [drawn at most, planted], for the performance check in the tests.
+func get_counts() -> Vector2i:
+	return Vector2i(_blades.shown() + _clover.shown() + _flowers.shown(), _blades.total() + _clover.total() + _flowers.total())
 
 
 ## `placements` entries: {"pos": Vector2, "height": float, "lean": float, "yaw": float}.
@@ -40,15 +85,12 @@ func get_hero_blades() -> Array[StaticBody3D]:
 
 
 func apply_settings(quality: int, reduced_motion: bool) -> void:
-	var params: Dictionary = GameConfig.get_quality_params(quality)
-	_blades.multimesh.visible_instance_count = int(params["blades"])
-	_clover.multimesh.visible_instance_count = int(params["clover"])
-	_flowers.multimesh.visible_instance_count = int(params["flowers"])
-	var shadows: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if params["grass_shadows"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_blades.cast_shadow = shadows
-	_clover.cast_shadow = shadows
-	_flowers.cast_shadow = shadows
+	if quality != _built_for:
+		_plant(quality)
+	for scatter: ChunkedScatter in [_blades, _clover, _flowers]:
+		scatter.set_shadows(GameConfig.get_quality_params(quality)["grass_shadows"])
 	_set_param(&"motion_scale", 0.25 if reduced_motion else 1.0)
+	_focus_wait = 0.0
 
 
 func set_wetness_sheen(rain_amount: float) -> void:
@@ -61,49 +103,28 @@ func _set_param(param: StringName, value: float) -> void:
 			(material as ShaderMaterial).set_shader_parameter(param, value)
 
 
-# Instances are placed in random order, so showing only the first N thins the
-# whole lawn evenly.
-func _scatter(node_name: String, mesh: Mesh, material: Material, count: int, height_fn: Callable, exclusions: Array[Vector3], seed_val: int, scale_range: Vector2, palette: Array[Color]) -> MultiMeshInstance3D:
+func _scatter(node_name: String, mesh: Mesh, material: Material, count: int, seed_val: int, scale_range: Vector2, palette: Array[Color]) -> ChunkedScatter:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_val
-	var multi: MultiMesh = MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.mesh = mesh
-	multi.instance_count = count
-	var placed: int = 0
+	var transforms: Array[Transform3D] = []
+	var colors: PackedColorArray = PackedColorArray()
 	var tries: int = 0
-	while placed < count:
+	while transforms.size() < count and tries < count * 20:
 		tries += 1
 		var x: float = rng.randf_range(-SCATTER_HALF, SCATTER_HALF)
 		var z: float = rng.randf_range(-SCATTER_HALF, SCATTER_HALF)
 		# Clumps read as lawn; an even spread reads as confetti.
-		var clump: float = MathNoise.fbm2(x * 0.045, z * 0.045, 2, seed_val)
-		if tries < count * 20 and (_is_excluded(x, z, exclusions) or rng.randf() > smoothstep(0.40, 0.66, clump)):
+		if _mask.is_blocked(x, z) or rng.randf() > smoothstep(0.40, 0.66, MathNoise.fbm2(x * 0.045, z * 0.045, 2, seed_val)):
 			continue
 		var size: float = rng.randf_range(scale_range.x, scale_range.y)
-		var basis: Basis = Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16))
-		var origin: Vector3 = Vector3(x, float(height_fn.call(x, z)) - 0.1, z)
-		multi.set_instance_transform(placed, Transform3D(basis.scaled(Vector3.ONE * size), origin))
-		var tint: Color = palette[rng.randi() % palette.size()]
-		multi.set_instance_color(placed, tint.lightened(rng.randf() * 0.12).srgb_to_linear())
-		placed += 1
-	var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	instance.name = node_name
-	instance.multimesh = multi
-	instance.material_override = material
-	instance.extra_cull_margin = 4.0
-	add_child(instance)
-	return instance
-
-
-static func _is_excluded(x: float, z: float, exclusions: Array[Vector3]) -> bool:
-	for circle: Vector3 in exclusions:
-		var dx: float = x - circle.x
-		var dz: float = z - circle.y
-		if dx * dx + dz * dz < circle.z * circle.z:
-			return true
-	return false
+		var tilt: Basis = Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16))
+		transforms.append(Transform3D(tilt.scaled(Vector3.ONE * size), Vector3(x, float(_height_fn.call(x, z)) - 0.1, z)))
+		colors.append(palette[rng.randi() % palette.size()].lightened(rng.randf() * 0.12).srgb_to_linear())
+	var scatter: ChunkedScatter = ChunkedScatter.new()
+	scatter.name = node_name
+	add_child(scatter)
+	scatter.build(mesh, material, transforms, colors, 6.0)
+	return scatter
 
 
 func _sway_material(sway: float, wet: float) -> Material:

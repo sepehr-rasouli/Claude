@@ -3,7 +3,7 @@ extends WorldRoot
 ## Checkpoint A arena: the full game loop on plain blocks at the real landmark
 ## coordinates, with silk wired in so bridges and saving can be tested here.
 
-const TERRAIN_RES: int = 48
+const TERRAIN_RES: int = 84
 
 
 ## A bare marker: core sphere and spinning ring, no silhouette.
@@ -102,6 +102,8 @@ func _build_scenery() -> void:
 	points["curio_elytra"] = shrine + Vector3.UP * 5.6
 
 	for entry: Dictionary in LandmarkData.LANDMARKS:
+		if LandmarkData.is_outer(entry["id"]):
+			continue
 		var beacon: GreyboxBeacon = GreyboxBeacon.new()
 		beacon.setup_marker(entry)
 		beacon.position = points[entry["id"]]

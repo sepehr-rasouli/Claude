@@ -127,7 +127,7 @@ func _test_stamps() -> void:
 		_check(int(atlas.call("resolve_stamp_kind", kinds[i])) == i, "stamp %s" % kinds[i])
 	var registry: Script = load("res://scripts/data/landmark_data.gd")
 	var ids: PackedStringArray = registry.call("ids")
-	_check(ids == PackedStringArray(["moss_home", "bottle_cap_ridge", "dew_basin", "thistle_top", "bark_overhang", "silk_waypost", "curio_elytra"]), "landmark ids")
+	_check(ids == PackedStringArray(["moss_home", "bottle_cap_ridge", "dew_basin", "thistle_top", "bark_overhang", "silk_waypost", "curio_elytra", "lily_pond", "mushroom_hollow", "brickfall", "strawberry_vale", "ant_hill", "fallen_jar"]), "landmark ids")
 	var edge: Vector3 = registry.call("table_edge")
 	_check(is_equal_approx(edge.y, 416.0) and absf(edge.distance_to(Vector3(50.0, 345.0, -185.0)) - 123.15) < 0.01, "table to spout gap")
 
@@ -158,7 +158,7 @@ func _test_config_and_audio() -> void:
 	for surface: int in 7:
 		_check(float((config.call("get_surface_params", surface) as Dictionary)["grip"]) > 0.0, "surface %d has params" % surface)
 	for tier: int in 3:
-		_check(int((config.call("get_quality_params", tier) as Dictionary)["blades"]) == [750, 1800, 3200][tier], "quality tier %d" % tier)
+		_check(int((config.call("get_quality_params", tier) as Dictionary)["blades"]) == [1900, 4600, 8200][tier], "quality tier %d" % tier)
 	var buffers: Dictionary = root.get_node("ProceduralAudio").get_script().call("bake_all_buffers")
 	for key: String in ["dew_splash", "landmark_chime", "silk_zip", "grass_flick", "silk_pluck", "wind_bed", "pen_scratch"]:
 		_check(buffers.get(key) is AudioStreamWAV and (buffers[key] as AudioStreamWAV).data.size() > 1000, "audio %s" % key)

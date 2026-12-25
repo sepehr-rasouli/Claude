@@ -5,7 +5,7 @@ extends CanvasLayer
 
 signal closed
 
-const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats"]
+const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats", "Hazel"]
 
 var _director: GameDirector
 var _root: Control
@@ -87,6 +87,8 @@ func _refresh() -> void:
 			_fill_workshop()
 		3:
 			_fill_feats()
+		4:
+			_fill_pages()
 
 
 # --- Tabs ------------------------------------------------------------------
@@ -109,6 +111,11 @@ func _fill_tasks() -> void:
 				_refresh())
 	if shown == 0:
 		_note("No open tasks. Anyone wearing a yellow ! has a favour to ask.")
+	_list.add_child(UiKit.heading("On the notice board", 24))
+	for entry: Dictionary in _director.board.get_jobs():
+		var job: Dictionary = entry["job"]
+		_row(job["text"], "%d ink" % int(job["ink"]), "Done" if entry["done"] else "%d / %d" % [int(entry["count"]), int(job["count"])], false, Callable())
+	_note("Three new jobs go up every dawn.")
 	_detail.add_child(UiKit.heading("Favours done", 22))
 	var done: int = 0
 	for quest: Dictionary in QuestData.QUESTS:
@@ -196,6 +203,15 @@ func _fill_workshop() -> void:
 		_row("%s  %s" % [upgrade["name"], "●".repeat(level) + "○".repeat(steps.size() - level)], text, "%d ink" % cost if cost >= 0 else "Complete", cost >= 0 and _director.ink >= cost, func() -> void:
 			_director.buy(id)
 			_refresh())
+	_list.add_child(UiKit.heading("Shell colours", 24))
+	for paint: Dictionary in UpgradeData.PAINTS:
+		var id: String = paint["id"]
+		var owned: bool = _director.owns_paint(id)
+		var worn: bool = SaveManager.get_game()["paint"] == id
+		var cost: int = paint["cost"]
+		_row(paint["name"], "You own this colour" if owned else "A new coat for the wing cases", "Wearing" if worn else ("Wear" if owned else "%d ink" % cost), not worn and (owned or _director.ink >= cost), func() -> void:
+			_director.choose_paint(id)
+			_refresh())
 	_detail.add_child(UiKit.heading("Good to know", 22))
 	for tip: String in [
 		"Hold the pebble button to tuck in your legs. Hunters forget about pebbles.",
@@ -204,6 +220,8 @@ func _fill_workshop() -> void:
 		"Big flowers bounce. So do beetles.",
 		"Dew and the camp both mend hearts.",
 		"The leaf tent at camp lets you choose the hour.",
+		"Silk that slopes down is a slide.",
+		"Pale leaves on the pond sink if you linger.",
 	]:
 		_line(_detail, tip, UiKit.INK_SOFT)
 
@@ -221,10 +239,28 @@ func _fill_feats() -> void:
 		"%d lines strung, the longest %d mm" % [int(_director.get_stat("lines")), int(_director.get_stat("longest"))],
 		"%d seconds in the air on open wings" % int(_director.get_stat("glide")),
 		"%d mm above the lawn at the highest" % int(_director.get_stat("height")),
-		"%d%% of the map explored" % int(_director.get_stat("explored")),
+		"%d%% of the map explored" % int(_director._world.herbarium_map.get_explored_share() * 100.0),
+		"%d mm sailed, %d mm slid down silk" % [int(_director.get_stat("sail")), int(_director.get_stat("zip"))],
+		"%d lifts from Marigold" % int(_director.get_stat("rides")),
 		"%d ink earned in all" % int(SaveManager.get_game()["earned"]),
 	]:
 		_line(_detail, line, UiKit.INK_SOFT)
+
+
+func _fill_pages() -> void:
+	var flags: Array = SaveManager.get_game()["flags"]
+	var found: int = 0
+	for i: int in PageData.PAGES.size():
+		found += int(flags.has("page_%d" % i))
+	_note("%d of %d pages from the journal of Hazel, the last cartographer." % [found, PageData.PAGES.size()])
+	for i: int in PageData.PAGES.size():
+		var page: Dictionary = PageData.PAGES[i]
+		if flags.has("page_%d" % i):
+			_line(_list, str(page["text"]), UiKit.INK)
+		else:
+			_line(_list, "Missing. " + str(page["hint"]), UiKit.INK_SOFT)
+	_detail.add_child(UiKit.heading("Hazel", 26))
+	_line(_detail, "Cartographer before you. Left one autumn to look at a dark shape in the sky. Everyone says she was eaten." if found < PageData.PAGES.size() else "Cartographer before you. Lives on the Great Table. Not eaten.", UiKit.INK_SOFT)
 
 
 # --- Pieces ----------------------------------------------------------------
@@ -304,7 +340,7 @@ func _build_ui() -> void:
 	for i: int in TABS.size():
 		var tab: Button = Button.new()
 		tab.text = TABS[i]
-		tab.custom_minimum_size = Vector2(130.0, 52.0)
+		tab.custom_minimum_size = Vector2(122.0, 52.0)
 		tab.pressed.connect(_show_tab.bind(i))
 		_tab_row.add_child(tab)
 	_ink = UiKit.heading("", 24)

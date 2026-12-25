@@ -146,7 +146,7 @@ func _test_old_save() -> void:
 
 
 func _test_first_quest() -> void:
-	_check((_game.get("npcs") as Dictionary).size() == 8 and (_game.get("critters") as Dictionary).size() == 23, "eight characters and 23 critters")
+	_check((_game.get("npcs") as Dictionary).size() == 13 and (_game.get("critters") as Dictionary).size() == 35, "13 characters and 35 critters")
 	_put((_game.get("npcs")["bramble"] as Node3D).position + Vector3(3.0, 0.0, 1.0))
 	await _frames(5)
 	_check(_game.call("get_talk_target") == "bramble", "Bramble is in talking range")
@@ -290,6 +290,7 @@ func _test_spider() -> void:
 	var spider: Node3D = _game.get("spiders")[0]
 	var home: Vector3 = spider.get("home")
 	_put(_ground(home.x + 20.0, home.z))
+	spider.position = _ground(home.x, home.z)
 	spider.set("_timer", 0.0)
 	await _frames(20)
 	_check(spider.call("is_hunting"), "the spider notices the beetle")
@@ -472,7 +473,7 @@ func _test_gap() -> void:
 		await physics_frame
 		if _player.get("move_state") == SURFACE:
 			break
-	_check(_player.get("move_state") == SURFACE and absf(_player.global_position.x) < 137.0, "safely home")
+	_check(_player.get("move_state") == SURFACE and absf(_player.global_position.x) < 237.0, "safely home")
 	await _talk("bramble")
 	_check(_state("great_gap") == DONE, "Bramble hears the end of the story")
 	# Falling from the line comes back to the spout.

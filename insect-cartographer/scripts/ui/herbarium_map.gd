@@ -4,19 +4,26 @@ extends CanvasLayer
 ## the beetle's position.
 
 signal closed
+signal travel_requested(id: String)
 
-enum StampKind { CAMP_MOSS, BOTTLE_CAP, DEW_CISTERN, THISTLE_SPIRE, BARK_ARCH, SILK_ANCHOR, CURIO_SPECIMEN }
+enum StampKind { CAMP_MOSS, BOTTLE_CAP, DEW_CISTERN, THISTLE_SPIRE, BARK_ARCH, SILK_ANCHOR, CURIO_SPECIMEN, LILY_PAD, MUSHROOM, BRICK, STRAWBERRY, ANT_HILL, GLASS_JAR }
 
-const FOG_RES: int = 64
+const FOG_RES: int = 96
+## Saves from the smaller lawn hold a 64 by 64 page.
+const OLD_FOG_RES: int = 64
 const CONTOUR_LEVELS: int = 14
 
+## Shown instead of the travel button while a lift is not possible.
+var travel_note: String = ""
+
+var _picked: String = ""
 var _root: Control
 var _paper: ColorRect
 var _page: Control
 var _legend: VBoxContainer
 var _progress: Label
-var _min: Vector2 = Vector2(-140.0, -140.0)
-var _max: Vector2 = Vector2(140.0, 140.0)
+var _min: Vector2 = Vector2.ONE * -LandmarkData.WORLD_HALF
+var _max: Vector2 = Vector2.ONE * LandmarkData.WORLD_HALF
 var _contours: Array[PackedVector2Array] = []
 var _beacons: Array[LandmarkBeacon] = []
 var _lines: Array[SilkLine] = []
@@ -109,6 +116,18 @@ static func resolve_stamp_kind(kind: String) -> StampKind:
 			return StampKind.SILK_ANCHOR
 		"curio":
 			return StampKind.CURIO_SPECIMEN
+		"lily_pad":
+			return StampKind.LILY_PAD
+		"mushroom":
+			return StampKind.MUSHROOM
+		"brick":
+			return StampKind.BRICK
+		"strawberry":
+			return StampKind.STRAWBERRY
+		"ant_hill":
+			return StampKind.ANT_HILL
+		"glass_jar":
+			return StampKind.GLASS_JAR
 	push_warning("HerbariumMap: unknown stamp kind '%s'" % kind)
 	return StampKind.CAMP_MOSS
 
@@ -173,11 +192,11 @@ func is_explored(pos: Vector2) -> bool:
 	return _fog[y * FOG_RES + x] == 1
 
 
-## Explored cells packed one bit each, as base64.
 func get_explored_share() -> float:
 	return float(_fog.count(1)) / float(_fog.size())
 
 
+## Explored cells packed one bit each, as base64.
 func export_explored() -> String:
 	var bits: PackedByteArray = PackedByteArray()
 	bits.resize(_fog.size() / 8)
@@ -193,10 +212,29 @@ func import_explored(encoded: String) -> void:
 	if encoded.is_empty():
 		return
 	var bits: PackedByteArray = Marshalls.base64_to_raw(encoded)
+	if bits.size() * 8 == OLD_FOG_RES * OLD_FOG_RES:
+		_import_old_page(bits)
 	if bits.size() * 8 != _fog.size():
 		return
 	for i: int in _fog.size():
 		_fog[i] = (bits[i >> 3] >> (i & 7)) & 1
+
+
+static func is_old_page(encoded: String) -> bool:
+	return not encoded.is_empty() and Marshalls.base64_to_raw(encoded).size() * 8 == OLD_FOG_RES * OLD_FOG_RES
+
+
+# The old page covered only the inner lawn, so each new cell looks up the old
+# cell that lay at the same place.
+func _import_old_page(bits: PackedByteArray) -> void:
+	var cell: Vector2 = (_max - _min) / float(FOG_RES)
+	for i: int in _fog.size():
+		var at: Vector2 = _min + (Vector2(float(i % FOG_RES), float(i / FOG_RES)) + Vector2.ONE * 0.5) * cell
+		if maxf(absf(at.x), absf(at.y)) >= LandmarkData.OLD_HALF:
+			continue
+		var old: Vector2i = Vector2i((at / LandmarkData.OLD_HALF * 0.5 + Vector2.ONE * 0.5) * float(OLD_FOG_RES))
+		var bit: int = old.y * OLD_FOG_RES + old.x
+		_fog[i] = (bits[bit >> 3] >> (bit & 7)) & 1
 
 
 func update_player_marker(pos: Vector3, fwd: Vector3) -> void:
@@ -249,11 +287,11 @@ func _build_ui() -> void:
 		_paper.material = material
 	_root.add_child(_paper)
 	_page = Control.new()
-	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.gui_input.connect(_on_page_input)
 	_page.draw.connect(_draw_page)
 	_root.add_child(_page)
 	_legend = VBoxContainer.new()
-	_legend.add_theme_constant_override(&"separation", 7)
+	_legend.add_theme_constant_override(&"separation", 9)
 	_root.add_child(_legend)
 	_root.resized.connect(_layout)
 	_layout()
@@ -284,25 +322,24 @@ func _refresh_legend() -> void:
 		if beacon.is_discovered():
 			found += 1
 	_progress = Label.new()
-	_progress.text = "%d of %d charted" % [found, _beacons.size()]
+	_progress.text = "%d of %d charted, %d%% explored" % [found, _beacons.size(), int(get_explored_share() * 100.0)]
 	_progress.add_theme_color_override(&"font_color", UiKit.INK_SOFT)
 	_legend.add_child(_progress)
+	_add_picked()
+	var names: GridContainer = GridContainer.new()
+	names.columns = 2
+	names.add_theme_constant_override(&"h_separation", 10)
+	names.add_theme_constant_override(&"v_separation", 3)
+	_legend.add_child(names)
 	for beacon: LandmarkBeacon in _beacons:
 		var known: bool = beacon.is_discovered()
-		var row: VBoxContainer = VBoxContainer.new()
-		row.add_theme_constant_override(&"separation", -2)
-		var title: Label = UiKit.heading(beacon.title if known else "Uncharted", 19)
-		title.add_theme_color_override(&"font_color", UiKit.INK if known else Color(UiKit.INK_SOFT, 0.7))
-		row.add_child(title)
-		if known:
-			var note: Label = Label.new()
-			note.text = beacon.note
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			note.custom_minimum_size.x = 320.0
-			note.add_theme_font_size_override(&"font_size", 15)
-			note.add_theme_color_override(&"font_color", UiKit.INK_SOFT)
-			row.add_child(note)
-		_legend.add_child(row)
+		var title: Label = Label.new()
+		title.text = beacon.title if known else "Uncharted"
+		title.custom_minimum_size.x = 158.0
+		title.clip_text = true
+		title.add_theme_font_size_override(&"font_size", 16)
+		title.add_theme_color_override(&"font_color", UiKit.INK if known else Color(UiKit.INK_SOFT, 0.6))
+		names.add_child(title)
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_legend.add_child(spacer)
@@ -311,6 +348,59 @@ func _refresh_legend() -> void:
 	button.custom_minimum_size.y = 52.0
 	button.pressed.connect(close_map)
 	_legend.add_child(button)
+
+
+# The place the player tapped, with its note and a way to get there.
+func _add_picked() -> void:
+	var beacon: LandmarkBeacon = null
+	for other: LandmarkBeacon in _beacons:
+		if other.beacon_id == _picked and other.is_discovered():
+			beacon = other
+	var title: Label = UiKit.heading(beacon.title if beacon != null else "Tap a stamp", 24)
+	_legend.add_child(title)
+	var note: Label = Label.new()
+	note.text = beacon.note if beacon != null else "Charted places tell their story here."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = 320.0
+	note.add_theme_font_size_override(&"font_size", 17)
+	note.add_theme_color_override(&"font_color", UiKit.INK_SOFT)
+	_legend.add_child(note)
+	if beacon == null:
+		return
+	if travel_note.is_empty():
+		var fly: Button = Button.new()
+		fly.text = "Fly there with Marigold"
+		fly.custom_minimum_size.y = 52.0
+		fly.pressed.connect(func() -> void: travel_requested.emit(_picked))
+		_legend.add_child(fly)
+		return
+	var reason: Label = note.duplicate() as Label
+	reason.text = travel_note
+	reason.add_theme_color_override(&"font_color", UiKit.RUST)
+	_legend.add_child(reason)
+
+
+func _on_page_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		pick_at(click.position)
+
+
+## Selects the charted stamp nearest to a point on the page.
+func pick_at(at: Vector2) -> void:
+	var best: float = 44.0
+	var found: String = ""
+	for beacon: LandmarkBeacon in _beacons:
+		var gap: float = at.distance_to(_to_page(beacon.get_map_entry()["pos"]))
+		if beacon.is_discovered() and gap < best:
+			best = gap
+			found = beacon.beacon_id
+	if found.is_empty():
+		return
+	_picked = found
+	ProceduralAudio.play_sfx("ui_tick", 1.0, -10.0)
+	_refresh_legend()
+	_page.queue_redraw()
 
 
 func _refresh_fog() -> void:
@@ -350,7 +440,9 @@ func _draw_page() -> void:
 		var entry: Dictionary = beacon.get_map_entry()
 		var at: Vector2 = _to_page(entry["pos"])
 		if entry["found"]:
-			_draw_stamp(resolve_stamp_kind(entry["kind"]), at, 17.0)
+			_draw_stamp(resolve_stamp_kind(entry["kind"]), at, 14.0)
+			if beacon.beacon_id == _picked:
+				_page.draw_arc(at, 25.0, 0.0, TAU, 40, UiKit.RUST, 3.5, true)
 		elif is_explored(entry["pos"]):
 			_page.draw_arc(at, 13.0, 0.0, TAU, 24, Color(UiKit.RUST, 0.8), 2.0, true)
 			_page.draw_string(UiKit.serif(), at + Vector2(-5.0, 7.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UiKit.RUST)
@@ -418,3 +510,29 @@ func _draw_stamp(kind: StampKind, at: Vector2, r: float) -> void:
 				var u: float = float(i) / 14.0
 				wing.append(at + Vector2(r * 0.72 * sin(u * PI) - r * 0.3, lerpf(-r * 0.9, r * 0.9, u)))
 			_page.draw_colored_polygon(wing, ink)
+		StampKind.LILY_PAD:
+			var leaf: PackedVector2Array = PackedVector2Array([at])
+			for i: int in 21:
+				leaf.append(at + Vector2.from_angle(0.35 + (TAU - 0.7) * float(i) / 20.0) * r * 0.85)
+			_page.draw_colored_polygon(leaf, ink)
+		StampKind.MUSHROOM:
+			var cap: PackedVector2Array = PackedVector2Array()
+			for i: int in 13:
+				cap.append(at + Vector2.from_angle(PI + PI * float(i) / 12.0) * r * 0.9)
+			_page.draw_colored_polygon(cap, ink)
+			_page.draw_line(at, at + Vector2(0.0, r * 0.9), ink, 5.0, true)
+		StampKind.BRICK:
+			for row: int in 3:
+				var shift: float = r * 0.3 * float(row % 2)
+				for col: int in 2:
+					_page.draw_rect(Rect2(at + Vector2(-r * 0.95 + shift + r * 0.85 * float(col), -r * 0.8 + r * 0.55 * float(row)), Vector2(r * 0.75, r * 0.44)), ink)
+		StampKind.STRAWBERRY:
+			_page.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.75, -r * 0.35), at + Vector2(r * 0.75, -r * 0.35), at + Vector2(r * 0.45, r * 0.45), at + Vector2(0.0, r), at + Vector2(-r * 0.45, r * 0.45)]), ink)
+			for i: int in 3:
+				_page.draw_line(at + Vector2(0.0, -r * 0.35), at + Vector2(r * 0.5 * float(i - 1), -r * 0.95), ink, 3.0, true)
+		StampKind.ANT_HILL:
+			_page.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.7), at + Vector2(-r * 0.25, -r * 0.6), at + Vector2(r * 0.25, -r * 0.6), at + Vector2(r, r * 0.7)]), ink)
+			_page.draw_circle(at + Vector2(0.0, r * 0.2), r * 0.22, UiKit.PAPER)
+		StampKind.GLASS_JAR:
+			_page.draw_rect(Rect2(at + Vector2(-r * 0.9, -r * 0.5), Vector2(r * 1.3, r)), ink, false, 2.5)
+			_page.draw_rect(Rect2(at + Vector2(r * 0.4, -r * 0.35), Vector2(r * 0.45, r * 0.7)), ink)

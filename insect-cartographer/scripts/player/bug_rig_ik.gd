@@ -76,6 +76,15 @@ func update_rig(delta: float, speed: float, grounded: bool, gliding: bool, wetne
 	return stepped
 
 
+## Base, sheen and rim colour of the wing cases.
+func set_paint(colors: Array) -> void:
+	if _shell_material is ShaderMaterial:
+		for i: int in 3:
+			(_shell_material as ShaderMaterial).set_shader_parameter([&"color_a", &"color_b", &"color_c"][i], colors[i])
+	elif _shell_material is StandardMaterial3D:
+		(_shell_material as StandardMaterial3D).albedo_color = colors[0]
+
+
 func _pose_body() -> void:
 	var calm: float = 0.35 if reduced_motion else 1.0
 	_body.position.y = 0.05 + (sin(_phase * TAU * 2.0) * 0.06 * _gait + sin(_time * 2.1) * 0.025) * calm

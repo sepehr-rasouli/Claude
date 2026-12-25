@@ -174,6 +174,9 @@ static func add_mesh_instance(parent: Node3D, mesh: Mesh, material: Material, no
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.transform = xf
+	# Lamps and halos shine, so they throw no shadow.
+	if material is StandardMaterial3D and (material as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 	return instance
 

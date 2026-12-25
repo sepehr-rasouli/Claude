@@ -59,7 +59,7 @@ func speak() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var gap: Vector3 = _player.global_position - global_position
-	if gap.length() > 90.0:
+	if gap.length() > 80.0:
 		return
 	if gap.length() < 22.0:
 		var goal: Basis = Basis.looking_at(MathNoise.tangent(gap, _up, -basis.z), _up)

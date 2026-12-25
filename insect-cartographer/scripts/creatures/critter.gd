@@ -8,8 +8,8 @@ signal sketched(entry_id: String)
 const SHY_RADIUS: float = 15.0
 const SHY_SPEED: float = 12.0
 const FAR: float = 100.0
-const SHY: Array[String] = ["butterfly", "dragonfly", "grasshopper", "moth", "woodlouse"]
-const WALK_SPEED: Dictionary[String, float] = {"ant": 7.0, "ladybird": 3.2, "snail": 1.1, "woodlouse": 3.0}
+const SHY: Array[String] = ["butterfly", "dragonfly", "grasshopper", "moth", "woodlouse", "springtail", "masonbee", "lacewing"]
+const WALK_SPEED: Dictionary[String, float] = {"ant": 7.0, "ladybird": 3.2, "snail": 1.1, "woodlouse": 3.0, "stagbeetle": 2.6, "caterpillar": 1.4}
 
 var entry_id: String = ""
 var home: Vector3 = Vector3.ZERO
@@ -52,6 +52,7 @@ func setup(entry: Dictionary, at: Vector3, height_fn: Callable, player: BugContr
 	_player = player
 	hold_seconds = 1.6
 	survey_radius = {"fly": 10.0, "still": 12.0, "skate": 13.0}.get(_move, 9.0)
+	survey_radius = float(entry.get("reach", survey_radius))
 	_time = MathNoise.hash01(int(at.x), int(at.z), 3) * 40.0
 	_model = Node3D.new()
 	_model.name = "Model"
@@ -73,7 +74,7 @@ func setup(entry: Dictionary, at: Vector3, height_fn: Callable, player: BugContr
 		_light.position.y = 1.5
 		add_child(_light)
 	if _move == "still":
-		rotation.y = MathNoise.hash01(int(at.x), int(at.z), 8) * TAU
+		rotation.y = float(entry.get("yaw", MathNoise.hash01(int(at.x), int(at.z), 8) * TAU))
 
 
 func is_discovered() -> bool:
@@ -102,7 +103,18 @@ func complete_discovery() -> void:
 
 func on_mood(mood: int, instant: bool = false) -> void:
 	_present = _moods.is_empty() or _moods.has(mood)
-	if instant:
+	if instant or not is_physics_processing():
+		_shown = 1.0 if _present else 0.0
+		_apply_presence()
+
+
+## Far from the beetle a critter sleeps: no steps, no drawing, and changes of
+## hour apply at once.
+func set_awake(awake: bool) -> void:
+	if is_physics_processing() == awake:
+		return
+	set_physics_process(awake)
+	if not awake:
 		_shown = 1.0 if _present else 0.0
 		_apply_presence()
 
@@ -233,7 +245,8 @@ func _tick_hop(delta: float, startled: bool) -> void:
 	_heading = MathNoise.tangent(_goal - _from, Vector3.UP, _heading)
 	_face(Vector3.UP)
 	_hop = 0.0
-	ProceduralAudio.play_sfx("grass_flick", 1.3, -14.0)
+	if _player != null and global_position.distance_to(_player.global_position) < 45.0:
+		ProceduralAudio.play_sfx("grass_flick", 1.3, -14.0)
 
 
 # Glides across the water in short pushes.
@@ -275,7 +288,7 @@ func _pose(delta: float) -> void:
 		_legs[i].rotation.y = float(_legs[i].get_meta(&"splay")) + swing
 	if _wing_l != null:
 		var flying: bool = _move == "fly" and not _resting
-		var rate: float = 13.0 if entry_id == "butterfly" or entry_id == "moth" else 46.0
+		var rate: float = 13.0 if entry_id in ["butterfly", "moth", "lacewing"] else 46.0
 		var flap: float = sin(_time * rate) * 0.85 + 0.3 if flying else 0.25 + 0.5 * (0.5 + 0.5 * sin(_time * 1.2))
 		_wing_r.rotation.z = flap
 		_wing_l.rotation.z = -flap

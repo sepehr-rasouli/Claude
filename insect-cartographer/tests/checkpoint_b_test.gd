@@ -105,7 +105,7 @@ func _place(x: float, z: float, toward: Vector2) -> void:
 
 
 func _test_contents() -> void:
-	_check((_world.call("get_beacons") as Array).size() == 7, "seven landmark beacons")
+	_check((_world.call("get_beacons") as Array).size() == 13, "thirteen landmark beacons")
 	for prop: String in ["MossCamp", "BottleCap", "DewCistern", "ThistleSpire", "BarkArch", "SilkWayposts", "CurioShrine", "GardenGiants"]:
 		_check(_world.get_node_or_null("Props/" + prop) != null, "prop %s" % prop)
 	_check((_world.get_node("GrassField").call("get_hero_blades") as Array).size() == 12, "twelve hero blades")
@@ -116,8 +116,8 @@ func _test_contents() -> void:
 	var ground: StaticBody3D = _world.get("terrain")
 	var tested: int = 0
 	for i: int in 400:
-		var x: float = -138.0 + fmod(float(i) * 73.31, 276.0)
-		var z: float = -138.0 + fmod(float(i) * 41.17, 276.0)
+		var x: float = -238.0 + fmod(float(i) * 73.31, 476.0)
+		var z: float = -238.0 + fmod(float(i) * 41.17, 476.0)
 		query.from = Vector3(x, 200.0, z)
 		query.to = Vector3(x, -60.0, z)
 		if _player.get_world_3d().direct_space_state.intersect_ray_into(query, hit) and hit.collider == ground:
@@ -133,9 +133,16 @@ func _test_winding() -> void:
 		var holder: Node = node.get_parent()
 		if not (holder is StaticBody3D or node.name in [&"PicnicTable", &"WateringCan", &"TerracottaPot", &"Stalk", &"MapRoll", &"Upper0", &"Lower0"]):
 			continue
-		if node.name in [&"Ground", &"Basin"]:
+		if node.name == &"Basin":
 			continue
 		var faces: PackedVector3Array = (node as MeshInstance3D).mesh.get_faces()
+		if String(node.name).begins_with("Ground"):
+			# An open sheet: every triangle has to look up instead.
+			for i: int in range(0, faces.size(), 3):
+				if (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).y < 0.0:
+					inverted.append("%s/%s" % [holder.name, node.name])
+					break
+			continue
 		var middle: Vector3 = Vector3.ZERO
 		for v: Vector3 in faces:
 			middle += v / float(faces.size())
@@ -382,7 +389,7 @@ func _test_wander() -> void:
 				await physics_frame
 				var pos: Vector3 = _player.global_position
 				finite = finite and pos.is_finite()
-				outside = outside or maxf(absf(pos.x), absf(pos.z)) > 137.0
+				outside = outside or maxf(absf(pos.x), absf(pos.z)) > 237.0
 				sank = maxf(sank, _ground(pos.x, pos.z) - pos.y)
 				stuck_air = stuck_air + 1 if _state() == AIRBORNE else 0
 				longest_air = maxi(longest_air, stuck_air)

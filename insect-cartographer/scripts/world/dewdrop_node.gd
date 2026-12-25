@@ -50,6 +50,7 @@ func _ready() -> void:
 	var material: Material = MeshUtils.shader_material("res://shaders/dewdrop.gdshader", fallback)
 	_bead = MeshUtils.add_mesh_instance(self, _shared_mesh, material, "Bead")
 	_bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bead.visibility_range_end = 150.0
 	_shape = SphereShape3D.new()
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = _shape

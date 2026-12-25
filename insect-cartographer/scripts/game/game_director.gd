@@ -6,6 +6,8 @@ extends Node3D
 
 signal progress_changed
 signal dialogue_requested(speaker: String, accent: Color, lines: Array[String], choices: Array[String], picked: Callable)
+## The beetle tapped the notice board.
+signal board_requested
 signal card_requested(title: String, body: String, button: String, done: Callable)
 
 enum Quest { UNSEEN, ACTIVE, READY, DONE }
@@ -19,6 +21,12 @@ const GUST_EVERY: float = 9.0
 const GUST_WARNING: float = 1.8
 const GUST_SECONDS: float = 1.8
 const GAP_FLOOR: float = 285.0
+const SLEEP_RADIUS: float = 125.0
+## Creatures further away than this draw no shadow.
+const SHADOW_RADIUS: float = 52.0
+const REGION_RADIUS: float = 58.0
+const PUFF_REACH: float = 18.0
+const DROP_HEIGHT: float = 34.0
 
 var ink: int = 0
 var hearts: int = GameConfig.MAX_HEARTS
@@ -28,6 +36,9 @@ var spiders: Array[JumpingSpider] = []
 var items: LawnItems
 var trials: RingTrials
 var hazards: SkyHazards
+var pond: PondLife
+var games: OutlandGames
+var board: NoticeBoard
 var on_the_gap: bool = false
 
 var _world: DioramaBuilder
@@ -48,6 +59,10 @@ var _gust_clock: float = 0.0
 var _night_light: OmniLight3D
 var _idle_line: Dictionary[String, int] = {}
 var _stage: StaticBody3D
+var _frog_told: bool = false
+var _puff: MeshInstance3D
+var _puff_age: float = 9.0
+var _bodies: Array[Node3D] = []
 
 
 ## The page about the Great Table, charted like any landmark.
@@ -76,8 +91,30 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	items.name = "Items"
 	add_child(items)
 	items.setup(world, clearings)
+	pond = PondLife.new()
+	pond.name = "Pond"
+	add_child(pond)
+	pond.setup(_player)
+	games = OutlandGames.new()
+	games.name = "OutlandGames"
+	add_child(games)
+	games.setup(world, pond)
+	board = NoticeBoard.new()
+	board.name = "NoticeBoard"
+	add_child(board)
+	board.setup(world.sample_height, _game, get_stat)
 	_build_people()
 	_build_creatures()
+	_bodies.append_array(npcs.values())
+	_bodies.append_array(critters.values())
+	_bodies.append_array(spiders)
+	for spider: JumpingSpider in spiders:
+		_limit_sight(spider, 120.0)
+	_limit_sight(items, 150.0)
+	pond.attach_frog(critters["frog"])
+	var trail: AntTrail = AntTrail.new()
+	add_child(trail)
+	trail.setup(world.sample_height, _player)
 	trials = RingTrials.new()
 	trials.name = "Trials"
 	add_child(trials)
@@ -91,11 +128,17 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	_night_light.light_color = Color("ffe2ae")
 	_night_light.omni_range = 24.0
 	add_child(_night_light)
+	_build_puff()
 	_wire()
+	_wire_outlands()
 	hearts = clampi(int(_game["hearts"]), 1, max_hearts())
 	items.set_larva_home(npcs["dot"].position)
 	_sync_quests()
+	board.grow(_done_count())
+	apply_paint()
+	max_stat("outer", _count_places(true))
 	on_mood(world.weather.get_mood(), true)
+	_rest_far_things()
 
 
 func _wire() -> void:
@@ -136,16 +179,64 @@ func _wire() -> void:
 	_world.weather.mood_changed.connect(func(mood: int) -> void: on_mood(mood, false))
 
 
+func _wire_outlands() -> void:
+	games.picked.connect(_on_picked)
+	games.cap_bounced.connect(func(_index: int) -> void: add_stat("song", 1.0))
+	games.melody_changed.connect(func(text: String) -> void: _hud.show_toast("The hollow choir", text, 2.2))
+	games.melody_done.connect(func() -> void:
+		ProceduralAudio.play_sfx("landmark_chime", 1.0, -3.0)
+		notify("melody"))
+	games.berry_home.connect(func(index: int) -> void:
+		set_flag("berry_%d" % index)
+		_reward_pop("In it goes")
+		_refresh_absolute())
+	pond.splashed.connect(func() -> void:
+		_hud.fade_through(0.45)
+		_hud.queue_toast("Splash", "Beetles float. They do not swim"))
+	pond.sailed.connect(func(distance: float) -> void: add_stat("sail", distance))
+	pond.frog_woke.connect(func() -> void:
+		_hud.show_warning("The frog is looking. Hold still" if not _frog_told else "Hold still", PondLife.EYES_OPEN)
+		_frog_told = true)
+	pond.frog_struck.connect(func(from: Vector3) -> void:
+		_hud.show_warning("", 0.0)
+		hurt(from, "The frog saw you move"))
+	pond.frog_fooled.connect(_on_fooled)
+	_player.puffed.connect(_on_puff)
+	board.job_done.connect(func(job: Dictionary) -> void:
+		add_ink(int(job["ink"]))
+		add_stat("jobs", 1.0)
+		ProceduralAudio.play_sfx("quest", 1.3, -6.0)
+		_hud.queue_toast("Job done: " + str(job["text"]), "+%d ink" % int(job["ink"]))
+		progress_changed.emit())
+
+
 # --- Building --------------------------------------------------------------
 
 func _build_people() -> void:
 	for data: Dictionary in QuestData.NPCS:
 		var spot: Vector2 = data["pos"]
-		var at: Vector3 = Vector3(spot.x, _world.sample_height(spot.x, spot.y), spot.y)
+		var at: Vector3 = _spot_for(data, spot)
 		var npc: LawnNpc = LawnNpc.new()
 		add_child(npc)
-		npc.setup(data, at, Critter.ground_normal(_world.sample_height, at), _player)
+		npc.setup(data, at, Vector3.UP if data.has("on") else Critter.ground_normal(_world.sample_height, at), _player)
+		_limit_sight(npc, 130.0)
 		npcs[npc.npc_id] = npc
+
+
+# Standing on the ground, or on a named piece of scenery.
+func _spot_for(data: Dictionary, spot: Vector2) -> Vector3:
+	if data.get("on", "") == "lily":
+		return Vector3(spot.x, LandmarkData.POND_LEVEL + 0.4, spot.y)
+	if data.has("on"):
+		return _world.outlands.points[data["on"]]
+	return Vector3(spot.x, _world.sample_height(spot.x, spot.y), spot.y)
+
+
+## Small things stop being drawn beyond `reach`.
+static func _limit_sight(root: Node, reach: float) -> void:
+	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		if not node is MultiMeshInstance3D:
+			(node as GeometryInstance3D).visibility_range_end = reach
 
 
 func _build_creatures() -> void:
@@ -154,14 +245,15 @@ func _build_creatures() -> void:
 		if entry["move"] == "spider":
 			continue
 		var spot: Vector2 = entry["pos"]
-		var at: Vector3 = Vector3(spot.x, _world.sample_height(spot.x, spot.y), spot.y)
+		var at: Vector3 = _spot_for(entry, spot)
 		if entry["move"] == "skate":
-			at.y += 0.9
+			at.y = LandmarkData.POND_LEVEL + 0.1 if entry["id"] == "whirligig" else at.y + 0.9
 		var critter: Critter = Critter.new()
 		add_child(critter)
 		critter.setup(entry, at, _world.sample_height, _player)
 		critter.restore(known.has(entry["id"]))
 		critter.sketched.connect(sketch)
+		_limit_sight(critter, 300.0 if entry["id"] in ["frog", "lizard"] else 130.0)
 		critters[critter.entry_id] = critter
 		_player.add_sketchable(critter)
 	for den: Vector2 in LawnLayout.SPIDER_DENS:
@@ -193,6 +285,8 @@ func _physics_process(delta: float) -> void:
 	_tick_stats(delta)
 	if on_the_gap:
 		_tick_gap(delta)
+	_tick_puff(delta)
+	pond.peaceful = bool(SaveManager.get_setting("peaceful", false))
 	hazards.bird_enabled = quest_state("first_ink") == Quest.DONE and not bool(SaveManager.get_setting("peaceful", false)) and not is_at_camp()
 	trials.enabled = not on_the_gap
 	_hud.set_game_state({
@@ -233,7 +327,13 @@ func _tick_stats(delta: float) -> void:
 	if not on_the_gap and _player.move_state != BugController.MoveState.AIRBORNE:
 		var at: Vector3 = _player.global_position
 		max_stat("height", at.y - _world.sample_height(at.x, at.z))
+	if _player.zip_distance > 0.0:
+		add_stat("zip", _player.zip_distance)
+		_player.zip_distance = 0.0
 	_stat_clock = 0.0
+	_rest_far_things()
+	_greet_region()
+	board.check()
 	var share: float = _world.herbarium_map.get_explored_share() * 100.0
 	max_stat("explored", share)
 	var step: int = int(_game["milestones"])
@@ -244,6 +344,51 @@ func _tick_stats(delta: float) -> void:
 	if is_at_camp() and hearts < max_hearts() and _grace <= 0.0:
 		_grace = 2.0
 		heal(1)
+
+
+# Creatures and characters beyond the beetle's world sleep.
+func _rest_far_things() -> void:
+	var at: Vector3 = _player.global_position
+	for id: String in critters:
+		critters[id].set_awake(at.distance_to(critters[id].home) < SLEEP_RADIUS)
+	for id: String in npcs:
+		npcs[id].set_process(at.distance_to(npcs[id].global_position) < SLEEP_RADIUS)
+	for spider: JumpingSpider in spiders:
+		spider.set_physics_process(at.distance_to(spider.home) < SLEEP_RADIUS)
+	for body: Node3D in _bodies:
+		_set_shadows(body, at.distance_to(body.global_position) < SHADOW_RADIUS + (4.0 if body.get_meta(&"shaded", true) else 0.0))
+
+
+# Every leg and wing is a draw call of its own in the shadow pass.
+func _set_shadows(body: Node3D, on: bool) -> void:
+	if bool(body.get_meta(&"shaded", true)) == on:
+		return
+	body.set_meta(&"shaded", on)
+	if not body.has_meta(&"casters"):
+		var casters: Array[GeometryInstance3D] = []
+		for node: Node in body.find_children("*", "GeometryInstance3D", true, false):
+			if (node as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				casters.append(node)
+		body.set_meta(&"casters", casters)
+	for part: GeometryInstance3D in body.get_meta(&"casters"):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# The first visit to each outer land gets a proper welcome.
+func _greet_region() -> void:
+	if on_the_gap or trials.is_running():
+		return
+	var at: Vector2 = Vector2(_player.global_position.x, _player.global_position.z)
+	for entry: Dictionary in LandmarkData.LANDMARKS:
+		if not entry.get("outer", false) or at.distance_to(entry["pos"]) > REGION_RADIUS:
+			continue
+		var flag: String = "seen_" + str(entry["id"])
+		if (_game["flags"] as Array).has(flag):
+			continue
+		set_flag(flag)
+		add_ink(10)
+		ProceduralAudio.play_sfx("landmark_chime", 0.8, -7.0)
+		_hud.show_toast(entry["title"], "New land. Find its marker to put it on the map", 4.5)
 
 
 func is_at_camp() -> bool:
@@ -259,6 +404,10 @@ func on_mood(mood: int, instant: bool) -> void:
 	ProceduralAudio.set_music_mood(mood)
 	if mood == DAWN:
 		items.respawn_beads()
+		games.respawn_snacks()
+		if not instant:
+			board.pin_new_jobs(bool(SaveManager.get_setting("peaceful", false)))
+			_hud.queue_toast("Three new jobs", "Pinned to the notice board at camp")
 	if not instant:
 		_hud.queue_toast(WeatherAtmosphere.MOOD_NAMES[mood], _mood_hint(mood))
 
@@ -290,6 +439,8 @@ func get_talk_target() -> String:
 			best = id
 	if best.is_empty() and not on_the_gap and at.distance_to(_tent_spot()) < 5.5:
 		return "tent"
+	if best.is_empty() and not on_the_gap and at.distance_to(board.get_spot()) < 5.5:
+		return "board"
 	return best
 
 
@@ -297,6 +448,8 @@ func get_talk_title() -> String:
 	var id: String = get_talk_target()
 	if id == "tent":
 		return "rest in the leaf tent"
+	if id == "board":
+		return "read the notice board"
 	return "talk to " + npcs[id].display_name if not id.is_empty() else ""
 
 
@@ -304,6 +457,8 @@ func _talk_nearest() -> void:
 	var id: String = get_talk_target()
 	if id == "tent":
 		_offer_rest()
+	elif id == "board":
+		board_requested.emit()
 	elif not id.is_empty():
 		talk(id)
 
@@ -434,11 +589,31 @@ func _refresh_absolute() -> void:
 			continue
 		match str(quest["goal"]):
 			"landmark":
-				_set_count(quest, _world._count_found())
+				_set_count(quest, _count_places(false))
+			"outer":
+				_set_count(quest, _count_places(true))
+			"page":
+				_set_count(quest, _count_flags("page_"))
+			"berry":
+				_set_count(quest, _count_flags("berry_"))
 			"sketch":
 				_set_count(quest, (_game["guide"] as Array).size())
 			"chord":
 				_set_count(quest, _chord_notes())
+
+
+func _count_places(outer: bool) -> int:
+	var found: int = 0
+	for beacon: LandmarkBeacon in _world.get_beacons():
+		found += int(beacon.is_discovered() and LandmarkData.is_outer(beacon.beacon_id) == outer)
+	return found
+
+
+func _count_flags(prefix: String) -> int:
+	var found: int = 0
+	for flag: String in _game["flags"]:
+		found += int(flag.begins_with(prefix))
+	return found
 
 
 func _set_count(quest: Dictionary, count: int) -> void:
@@ -467,6 +642,13 @@ func complete(id: String) -> void:
 	if _game["tracked"] == id:
 		_game["tracked"] = ""
 	_sync_quests()
+	apply_upgrades()
+	if id == "flags":
+		_hud.show_toast("You learned to puff", "In the air, press the pebble button", 5.0)
+	elif id == "pollen":
+		_hud.show_toast("Marigold owes you a lift", "Tap a charted place on the map to fly there", 5.0)
+	for piece: String in board.grow(_done_count()):
+		_hud.queue_toast("The camp grows", piece)
 
 
 func track(id: String) -> void:
@@ -479,6 +661,7 @@ func _sync_quests() -> void:
 	for quest: Dictionary in QuestData.QUESTS:
 		states[quest["id"]] = quest_state(quest["id"])
 	items.sync(states, _game["flags"])
+	games.sync(states, _game["flags"])
 	for id: String in npcs:
 		var quest: Dictionary = _quest_for(id)
 		var state: int = quest_state(quest["id"]) if not quest.is_empty() else -1
@@ -531,8 +714,14 @@ func _goal_spot(goal: String) -> Vector3:
 			if not _world.get_beacons()[0].is_discovered():
 				return _world.get_beacons()[0].global_position
 			for beacon: LandmarkBeacon in _world.get_beacons():
-				if not beacon.is_discovered() and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
+				if not beacon.is_discovered() and not LandmarkData.is_outer(beacon.beacon_id) and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
 					best = beacon.global_position
+		"outer":
+			for beacon: LandmarkBeacon in _world.get_beacons():
+				if not beacon.is_discovered() and LandmarkData.is_outer(beacon.beacon_id) and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
+					best = beacon.global_position
+		"cargo", "flag", "berry", "melody":
+			return games.nearest(goal, at)
 		"sketch":
 			for id: String in critters:
 				var critter: Critter = critters[id]
@@ -584,6 +773,31 @@ func _on_collected(kind: String, index: int, _at: Vector3) -> void:
 			ProceduralAudio.play_sfx("wing_open", 1.3, -6.0)
 
 
+func _on_picked(kind: String, index: int) -> void:
+	match kind:
+		"snack":
+			add_stat("snack", 1.0)
+			ProceduralAudio.play_sfx("bounce", 1.5, -10.0)
+			if hearts < max_hearts():
+				heal(1)
+			else:
+				add_ink(2)
+		"page":
+			set_flag("page_%d" % index)
+			var found: int = _count_flags("page_")
+			max_stat("pages", found)
+			add_ink(15)
+			ProceduralAudio.play_sfx("map_open", 1.0, -4.0)
+			ProceduralAudio.play_sfx("curio_chime", 0.9, -6.0)
+			_hud.show_toast("A torn page, %d of %d" % [found, PageData.PAGES.size()], "Read it in your journal", 4.0)
+			_refresh_absolute()
+			_sync_quests()
+		_:
+			set_flag("%s_%d" % [kind, index])
+			ProceduralAudio.play_sfx("curio_chime", 1.0, -6.0)
+			notify(kind)
+
+
 func sketch(id: String) -> void:
 	var known: Array = _game["guide"]
 	if known.has(id):
@@ -603,6 +817,7 @@ func sketch(id: String) -> void:
 
 func on_landmark(_id: String) -> void:
 	add_ink(25)
+	max_stat("outer", _count_places(true))
 	_refresh_absolute()
 	_sync_quests()
 
@@ -662,6 +877,79 @@ func _on_fooled() -> void:
 	_hud.queue_toast("Just a pebble", "It lost interest")
 
 
+# --- The bombardier trick --------------------------------------------------
+
+func _on_puff() -> void:
+	add_stat("puff", 1.0)
+	ProceduralAudio.play_sfx("thud", 1.5, -4.0)
+	ProceduralAudio.play_sfx("hiss", 1.8, -4.0)
+	_puff_age = 0.0
+	_puff.global_position = _player.global_position - _player.current_fwd * 2.0
+	for spider: JumpingSpider in spiders:
+		if spider.global_position.distance_to(_player.global_position) < PUFF_REACH:
+			spider.stun()
+
+
+func _build_puff() -> void:
+	_puff = MeshInstance3D.new()
+	_puff.name = "PuffCloud"
+	_puff.top_level = true
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 14
+	ball.rings = 7
+	_puff.mesh = ball
+	_puff.material_override = LawnItems._bright(Color(1.0, 0.92, 0.74, 0.6))
+	(_puff.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_puff.visible = false
+	add_child(_puff)
+
+
+func _tick_puff(delta: float) -> void:
+	_puff_age += delta
+	_puff.visible = _puff_age < 0.45
+	if _puff.visible:
+		var u: float = _puff_age / 0.45
+		_puff.scale = Vector3.ONE * lerpf(0.8, 5.0, sqrt(u))
+		(_puff.material_override as StandardMaterial3D).albedo_color.a = 0.6 * (1.0 - u)
+
+
+# --- Travel ----------------------------------------------------------------
+
+## Why Marigold cannot carry the beetle now, or "" when she can.
+func get_travel_problem() -> String:
+	if on_the_gap:
+		return "Marigold is already with you up here."
+	if quest_state("pollen") != Quest.DONE:
+		return "Marigold gives lifts to friends who help with her flowers."
+	if trials.is_running():
+		return "Not in the middle of a ring trial."
+	return ""
+
+
+## Carries the beetle to a charted place and lets go above it.
+func travel(id: String) -> bool:
+	if not get_travel_problem().is_empty() or _fainting >= 0.0:
+		return false
+	for beacon: LandmarkBeacon in _world.get_beacons():
+		if beacon.beacon_id != id or not beacon.is_discovered():
+			continue
+		_silk.cancel_pending_anchor()
+		_player.teleport(beacon.global_position + Vector3.UP * 2.0)
+		_player.global_position = beacon.global_position + Vector3(0.0, DROP_HEIGHT, 6.0)
+		_player.launch(Vector3.ZERO, 0.2)
+		_player.float_time = 2.2
+		_world.camera.reset_view_behind_target()
+		_hud.fade_through(0.8)
+		_hud.show_toast(beacon.title, "Marigold: mind the landing!", 3.0)
+		ProceduralAudio.play_sfx("wing_open", 0.8, -4.0)
+		add_stat("rides", 1.0)
+		return true
+	return false
+
+
 # --- Trials ----------------------------------------------------------------
 
 func _on_trial_finished(id: String, seconds: float, medal: int) -> void:
@@ -682,6 +970,7 @@ func _on_trial_finished(id: String, seconds: float, medal: int) -> void:
 	for key: String in _game["trials"]:
 		golds += int(int(_game["trials"][key]["medal"]) == 3)
 	max_stat("golds", golds)
+	add_stat("races", 1.0)
 
 
 # --- Feats and stats -------------------------------------------------------
@@ -738,7 +1027,38 @@ func buy(id: String) -> bool:
 	return true
 
 
+func owns_paint(id: String) -> bool:
+	return (_game["paints"] as Array).has(id)
+
+
+## Wears a shell colour, buying it first if needed.
+func choose_paint(id: String) -> bool:
+	for paint: Dictionary in UpgradeData.PAINTS:
+		if paint["id"] != id:
+			continue
+		if not owns_paint(id):
+			if ink < int(paint["cost"]):
+				ProceduralAudio.play_sfx("silk_deny", 1.0, -8.0)
+				return false
+			ink -= int(paint["cost"])
+			_game["ink"] = ink
+			(_game["paints"] as Array).append(id)
+			ProceduralAudio.play_sfx("quest", 1.35, -5.0)
+		_game["paint"] = id
+		apply_paint()
+		SaveManager.touch()
+		return true
+	return false
+
+
+func apply_paint() -> void:
+	for paint: Dictionary in UpgradeData.PAINTS:
+		if paint["id"] == _game["paint"]:
+			_player.set_paint(paint["colors"])
+
+
 func apply_upgrades() -> void:
+	_player.puff_known = quest_state("flags") == Quest.DONE
 	_player.speed_scale = float(SaveManager.get_setting("walk_speed", 1.0)) * (1.0 + 0.1 * float(upgrade_level("feet")))
 	_player.glide_fall = [GameConfig.GLIDE_FALL_CAP, 24.0, 18.0, 13.0][upgrade_level("wings")]
 	_player.grip_bonus = float(upgrade_level("hooks")) / 3.0
@@ -972,7 +1292,7 @@ func get_ending_text() -> String:
 		"",
 		"No map had ever reached this far. Now one has.",
 		"",
-		"%d of 7 places charted      %d of %d sketches" % [_world._count_found(), (_game["guide"] as Array).size(), GuideData.ENTRIES.size()],
+		"%d of %d places charted      %d of %d sketches" % [_world._count_found(), _world.get_beacons().size(), (_game["guide"] as Array).size(), GuideData.ENTRIES.size()],
 		"%.1f metres on foot      %d lines of silk      %d favours done" % [get_stat("distance") / 1000.0, int(get_stat("lines")), _done_count()],
 	])
 

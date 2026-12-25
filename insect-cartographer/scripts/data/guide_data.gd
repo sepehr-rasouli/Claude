@@ -1,7 +1,8 @@
 class_name GuideData
 extends RefCounted
-## The field guide: 24 things to sketch. `moods` lists when each can be found
-## (empty means always), using WeatherAtmosphere.Mood values.
+## The field guide: 36 things to sketch. `moods` lists when each can be found
+## (empty means always), using WeatherAtmosphere.Mood values. `on` names
+## a spot from OutlandsBuilder.points when it does not stand on the ground.
 
 const MORNING: int = 0
 const NOON: int = 1
@@ -58,6 +59,30 @@ const ENTRIES: Array[Dictionary] = [
 		"hint": "Halfway up a tall blade between camp and cistern.", "note": "Drinks all day and is somehow never late."},
 	{"id": "spider", "name": "Zebra jumping spider", "move": "spider", "pos": Vector2(82.0, 70.0), "ink": 40, "moods": [],
 		"hint": "Hunts the wild corners. Silk near the ground will hold it.", "note": "Eight eyes, all of them on me. Drew it quickly."},
+	{"id": "waterlily", "name": "White water lily", "move": "still", "on": "lily", "pos": Vector2(180.0, 34.0), "ink": 16, "moods": [MORNING, NOON, DUSK],
+		"hint": "Open by day in the middle of the Lily Pond.", "note": "It shuts at night like a shop. I waited outside."},
+	{"id": "frog", "name": "Common frog", "move": "still", "on": "frog", "yaw": 2.05, "reach": 20.0, "pos": Vector2(213.0, 17.0), "ink": 40, "moods": [],
+		"hint": "On the far rock in the pond. It sees only what moves.", "note": "It looked straight at me and saw a pebble. I have never been so glad to be overlooked."},
+	{"id": "whirligig", "name": "Whirligig beetle", "move": "skate", "pos": Vector2(166.0, 56.0), "ink": 20, "moods": [MORNING, NOON, DUSK],
+		"hint": "Writes circles on the Lily Pond in daylight.", "note": "Two pairs of eyes: one for the sky, one for the deep. I envy the pair that rests."},
+	{"id": "ghostcap", "name": "Ghost bonnet", "move": "still", "pos": Vector2(-66.0, -192.0), "ink": 22, "moods": [NIGHT, RAIN],
+		"hint": "Opens in Mushroom Hollow in the dark or the wet.", "note": "Light with no warmth in it. The moths are furious."},
+	{"id": "stagbeetle", "name": "Stag beetle", "move": "walk", "pos": Vector2(28.0, -206.0), "ink": 26, "moods": [DUSK, NIGHT],
+		"hint": "Walks the far side of Mushroom Hollow at dusk.", "note": "Antlers, for a beetle. We nodded to each other as equals. I am not his equal."},
+	{"id": "springtail", "name": "Globular springtail", "move": "hop", "pos": Vector2(-52.0, -158.0), "ink": 22, "moods": [],
+		"hint": "Pops about at the edge of the hollow.", "note": "It has a spring under its belly and no plan whatsoever."},
+	{"id": "masonbee", "name": "Red mason bee", "move": "fly", "pos": Vector2(-132.0, -20.0), "ink": 22, "moods": [MORNING, NOON],
+		"hint": "Busy in front of Brickfall on fine days.", "note": "Carries mud in her arms like a baker with bread."},
+	{"id": "lizard", "name": "Wall lizard", "move": "still", "on": "lizard", "yaw": -0.6, "reach": 21.0, "pos": Vector2(-174.0, 82.0), "ink": 30, "moods": [NOON, DUSK],
+		"hint": "Suns itself on the leaning brick when it is warm.", "note": "As long as a street. Asleep, I hope. Drawn from the tail end."},
+	{"id": "caterpillar", "name": "Swallowtail caterpillar", "move": "walk", "pos": Vector2(76.0, 156.0), "ink": 18, "moods": [],
+		"hint": "Always eating, north-east of the strawberries.", "note": "It does not know yet. I did not like to spoil it."},
+	{"id": "berryflower", "name": "Strawberry flower", "move": "still", "pos": Vector2(-8.0, 214.0), "ink": 14, "moods": [],
+		"hint": "White, at the southern foot of the vale.", "note": "Five petals and a promise."},
+	{"id": "lacewing", "name": "Green lacewing", "move": "fly", "pos": Vector2(140.0, -138.0), "ink": 24, "moods": [DUSK, NIGHT],
+		"hint": "Near the mouth of the Fallen Jar after sundown.", "note": "Wings like a window somebody drew. Golden eyes, very polite."},
+	{"id": "queenant", "name": "Queen of the hill", "move": "still", "on": "queen", "pos": Vector2(-153.0, 153.0), "ink": 30, "moods": [],
+		"hint": "Takes the air at the top of the Ant Hill.", "note": "She asked how many legs I had, and seemed satisfied with the answer."},
 ]
 
 
