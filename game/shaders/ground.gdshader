@@ -13,7 +13,7 @@ void fragment() {
 	if (an.y > 0.6) { uv = wp.xz; T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, -1.0); }
 	else if (an.x > an.z) { uv = vec2(wp.z, -wp.y); T = vec3(0.0, 0.0, 1.0); B = vec3(0.0, 1.0, 0.0); }
 	else { uv = vec2(wp.x, -wp.y); T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 1.0, 0.0); }
-	float sc = layer == 0.0 ? 0.2 : (layer == 3.0 ? 0.33 : 0.25);
+	float sc = layer == 0.0 ? 0.2 : (layer == 3.0 ? 0.33 : (layer == 8.0 ? 0.5 : 0.25));
 	vec4 a = texture(alb, vec3(uv * sc, layer)); vec4 n = texture(nrm, vec3(uv * sc, layer));
 	vec3 big = texture(noise_tex, uv * 0.0127).rgb; vec3 mid = texture(noise_tex, uv * 0.071 + 0.37).rgb;
 	vec3 c = a.rgb * COLOR.rgb; float r = n.b; float al = 1.0;

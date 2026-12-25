@@ -35,7 +35,7 @@ func one(a: Variant, mt: Material, comp := true, lods := false) -> ArrayMesh:
 func make_mats() -> void:
 	DirAccess.make_dir_recursive_absolute("res://materials")
 	var t := func(n: String) -> Resource: return load("res://textures/%s.png" % n)
-	var defs := {"ground": {"alb": "ground_a", "nrm": "ground_n", "noise_tex": "noise"}, "marks": {"alb": "ground_a", "nrm": "ground_n", "noise_tex": "noise"}, "facade": {"alb": "facade_a", "nrm": "facade_n", "gnd": "ground_a", "noise_tex": "noise"}, "detail": {"signs": "signs", "noise_tex": "noise"}, "sign": {"dirs": "roadsigns", "plates": "plates"}, "prop": {"noise_tex": "noise"}, "leaf": {"tex": "leaves"}, "tower": {"alb": "marble_a", "nrm": "marble_n", "noise_tex": "noise"}, "vehicle": {"noise_tex": "noise", "plates": "carplates"}, "skyline": {"noise_tex": "noise"}}
+	var defs := {"ground": {"alb": "ground_a", "nrm": "ground_n", "noise_tex": "noise"}, "marks": {"alb": "ground_a", "nrm": "ground_n", "noise_tex": "noise"}, "facade": {"alb": "facade_a", "nrm": "facade_n", "gnd": "ground_a", "noise_tex": "noise"}, "detail": {"signs": "signs", "noise_tex": "noise"}, "sign": {"dirs": "roadsigns", "plates": "plates"}, "prop": {"noise_tex": "noise"}, "tile": {"art": "art", "noise_tex": "noise"}, "leaf": {"tex": "leaves"}, "tower": {"alb": "marble_a", "nrm": "marble_n", "noise_tex": "noise"}, "vehicle": {"noise_tex": "noise", "plates": "carplates"}, "skyline": {"noise_tex": "noise"}}
 	for k in defs:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % k)
@@ -68,7 +68,11 @@ func shared() -> void:
 		var m := one(pr[k].s, mat("prop"))
 		if pr[k].has("leaf"):
 			surf(m, pr[k].leaf, mat("pine" if k.begins_with("pine") else "leaf"))
+		if pr[k].has("art"):
+			surf(m, pr[k].art, mat("tile"), false)
 		sv.call(m, "p_" + k)
+		if k in ["utgate", "sqdome", "metro", "brt"]:
+			sv.call(m.create_trimesh_shape(), "p_%s_shape" % k)
 	var v: Dictionary = rd("res://data/vehicles.bin")
 	var meta := {}
 	for k in v:
@@ -107,7 +111,8 @@ func shared() -> void:
 	var w: Dictionary = rd("res://data/world.bin")
 	sv.call(one(w.sky, mat("skyline"), false), "skyline")
 	sv.call(one(rd("res://data/outer.bin"), mat("ground"), false), "outer")
-	sv.call(one(rd("res://data/farground.bin"), mat("ground"), false), "farground")
+	for i in w.far:
+		sv.call(one(rd("res://data/farground_%d.bin" % i), mat("ground"), false), "farground_%d" % i)
 	w.erase("sky")
 	w["vehicles"] = meta
 	w["places"] = rd("res://data/places.bin")
@@ -184,6 +189,7 @@ func chunk(f: String) -> void:
 	add.call(d.marks, "marks", "Marks", 330.0, false)
 	add.call(d.detail, "detail", "Detail", 330.0, false)
 	add.call(d.signs, "sign", "Signs", 330.0, false)
+	add.call(d.art, "tile", "Art", 520.0, true)
 	var body := StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = 1
@@ -205,10 +211,13 @@ func chunk(f: String) -> void:
 		c.radius = {"plane": 0.17, "pine": 0.17, "lamp": 0.11, "pole": 0.15, "signal": 0.09}[t]
 		c.height = 3.0
 		sh[t] = [c, 1.5]
-	for t in {"bin": 0, "kiosk": 0, "barrier": 0, "shelter": 0}.keys():
+	const BOX := {"bin": Vector3(1.3, 1.15, 0.85), "kiosk": Vector3(3.0, 2.6, 1.9), "barrier": Vector3(2.0, 0.82, 0.55), "shelter": Vector3(3.8, 2.4, 0.2), "saqqa": Vector3(1.7, 2.6, 0.7), "bench": Vector3(2.2, 0.9, 0.7), "planter": Vector3(1.3, 0.8, 0.8), "charity": Vector3(0.45, 1.4, 0.35), "postbox": Vector3(0.55, 1.5, 0.5), "phone": Vector3(1.0, 2.2, 0.8), "bollard": Vector3(0.28, 0.9, 0.28), "cart": Vector3(1.7, 1.1, 0.9), "bookstall": Vector3(3.0, 1.2, 0.9), "atm": Vector3(0.9, 1.9, 0.7), "speedcam": Vector3(0.3, 3.4, 0.3), "hydrant": Vector3(0.3, 0.8, 0.3), "poster0": Vector3(1.3, 2.5, 0.25), "poster1": Vector3(1.3, 2.5, 0.25), "poster2": Vector3(1.3, 2.5, 0.25), "poster3": Vector3(1.3, 2.5, 0.25), "fbpier": Vector3(0.62, 5.4, 0.62)}
+	for t in BOX:
 		var c := BoxShape3D.new()
-		c.size = {"bin": Vector3(1.3, 1.15, 0.85), "kiosk": Vector3(3.0, 2.6, 1.9), "barrier": Vector3(2.0, 0.82, 0.55), "shelter": Vector3(3.8, 2.4, 0.2)}[t]
+		c.size = BOX[t]
 		sh[t] = [c, c.size.y * 0.5]
+	for t in ["utgate", "sqdome", "metro", "brt"]:
+		sh[t] = [load("res://world/lib/p_%s_shape.res" % t), 0.0]
 	var field := {}
 	for t in d.props:
 		var a: PackedFloat32Array = d.props[t]

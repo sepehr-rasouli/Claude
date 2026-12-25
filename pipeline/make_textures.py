@@ -152,6 +152,17 @@ def facades():
             elif kind == "cloth":
                 for q in range(6):
                     xx = x0 + 20 + q * 78; cc = R.integers(40, 150) + R.integers(-22, 22, 3); c.da.ellipse([xx + 20, 180, xx + 40, 206], fill=(206, 180, 156)); c.da.polygon([(xx, 220), (xx + 60, 220), (xx + 50, 330), (xx + 10, 330)], fill=tuple(int(v) for v in cc)); c.rect(xx + 14, 330, xx + 46, 440, cc * .5)
+            elif kind == "books":
+                for s in range(5):
+                    y = 136 + s * 66; c.rect(x0, y + 56, x1, y + 62, (110, 74, 46)); x = x0 + 4
+                    while x < x1 - 14:
+                        w = R.integers(6, 15); h = R.integers(34, 54); cc = [(170, 50, 40), (30, 70, 130), (40, 110, 80), (220, 200, 150), (28, 130, 140), (60, 60, 64), (210, 160, 60), (232, 228, 214)][R.integers(8)]; c.rect(x, y + 56 - h, x + w, y + 56, shade(cc, R.integers(-16, 16))); c.rect(x + 1, y + 66 - h, x + w - 1, y + 70 - h, (236, 222, 180)); x += w + 1
+                for q in range(6): cc = R.integers(50, 220, 3); c.rect(x0 + 14 + q * 78, 404, x0 + 72 + q * 78, 466, cc); c.rect(x0 + 22 + q * 78, 416, x0 + 64 + q * 78, 426, (244, 238, 220))
+            elif kind == "nuts":
+                for s in range(3):
+                    y = 210 + s * 84
+                    for q in range(6): cc = [(196, 150, 84), (120, 140, 60), (150, 60, 40), (226, 200, 140), (110, 72, 44), (214, 170, 60)][(q + s * 2) % 6]; xx = x0 + 6 + q * 79; c.da.polygon([(xx, y + 50), (xx + 36, y), (xx + 72, y + 50)], fill=tuple(int(v) for v in cc)); c.rect(xx - 2, y + 50, xx + 74, y + 66, (176, 130, 60))
+                c.rect(x0, 128, x1, 190, (120, 34, 40)); [c.da.ellipse([x0 + 14 + q * 48, 140, x0 + 46 + q * 48, 178], fill=(226, 180, 80)) for q in range(10)]
             c.rect(x0, 118, x1, 128, (176, 178, 178), 2, .3, 0); c.rect(x0, 468, x1, 512, (104, 98, 92), 8, .5, 0)
             for x in (x0, x0 + 160, x0 + 320, x1 - 8): c.rect(x, 122, x + 8, 470, (176, 178, 178), 2, .3, 0)
             c.rect(x0 + 300, 300, x0 + 306, 352, (220, 220, 220), 6, .2, 0)
@@ -175,7 +186,60 @@ def facades():
     # 15 bank / office ground floor
     c = Canvas(W, H, base((92, 94, 98))); blocks(c, (128, 130, 134), 256, 128, 4, 2, 0, 2, .25)
     for b in range(2): window(c, b*512+40, 122, b*512+472, 480, (180, 184, 188), 3, curtain=False, sill=False, tr=.2)
-    add(c, grime=.05); return L
+    add(c, grime=.05)
+    # ---- facades after Iranian building traditions (layers 16-21; shader codes 17-22, code 16 is the roof)
+    # 16 late-Qajar / early-Pahlavi brick: pointed arches, moulded surrounds, turquoise and cobalt glazed spandrels
+    TQ, CB, GD = (30, 146, 156), (28, 66, 140), (206, 160, 60)
+    c = Canvas(W, H, base((132, 100, 72)), .92); blocks(c, (190, 146, 100), 34, 11, 11, 2, .5, 1.6, .9)
+    c.rect(0, 0, W, 10, (206, 168, 120), 12, .85); c.rect(0, 476, W, 512, (170, 128, 88), 9, .85)
+    for x in range(0, W, 32): c.rect(x, 10, x + 16, 26, (206, 168, 120), 12, .85); c.rect(x + 8, 476, x + 24, 488, (120, 86, 60), -4, .9)
+    for x0 in (120, 632):
+        w = 272; cx = x0 + w / 2; c.rect(x0 - 40, 44, x0 + w + 40, 404, (160, 116, 78), 8, .85); c.rect(x0 - 30, 54, x0 + w + 30, 398, CB, 5, .25)
+        for q, (px, py) in enumerate([(x0 - 6 + i * 20, 70 + j * 20) for i in range(15) for j in range(6)]): c.da.polygon([(px, py - 9), (px + 9, py), (px, py + 9), (px - 9, py)], fill=(TQ, (240, 236, 224), GD)[q % 3])
+        o = parch(cx, 196, w + 26, 122); poly(c, o + [(cx + w / 2 + 13, 398), (cx - w / 2 - 13, 398)], (212, 172, 122), 11, .85); o = parch(cx, 196, w, 104); poly(c, o + [(cx + w / 2, 390), (cx - w / 2, 390)], (26, 32, 38), -16, .07, 1)
+        for i in range(5): x = int(x0 + i * w / 4); c.rect(max(x0, x - 4), 196 if i in (0, 4) else 120, min(x0 + w, x + 4), 390, (96, 62, 40), -6, .5, 0)
+        c.rect(x0, 192, x0 + w, 200, (96, 62, 40), -6, .5, 0); c.rect(x0, 290, x0 + w, 296, (96, 62, 40), -6, .5, 0)
+        for k, a in enumerate(np.linspace(.35, 2.8, 6)): c.da.polygon([(cx, 192), (cx + 60 * np.cos(a - .16), 192 - 74 * np.sin(a - .16)), (cx + 60 * np.cos(a + .16), 192 - 74 * np.sin(a + .16))], fill=[(170, 60, 44), (40, 120, 130), (216, 170, 70)][k % 3])
+        c.rect(x0 - 30, 398, x0 + w + 30, 412, (214, 176, 128), 14, .85)
+    streaks(c, 18, .12); add(c, grime=.09)
+    # 17 contemporary relief brick: rotated headers casting a lozenge pattern
+    c = Canvas(W, H, base((126, 104, 84)), .92); blocks(c, (198, 170, 134), 32, 16, 8, 2, .5, 1.6, .9)
+    for j in range(32):
+        for i in range(-1, 33):
+            x = i * 32 + (j % 2) * 16; k = min((x // 16 + j) % 16, (x // 16 - j) % 16)
+            if k < 2: e = R.normal(0, 7); c.rect(x + 1, j * 16 + 1, x + 29, j * 16 + 14, shade((216, 188, 150), e), 13, .9)
+            elif abs((x // 16) % 16 - 8) + abs(j % 16 - 8) < 3: c.rect(x + 1, j * 16 + 1, x + 29, j * 16 + 14, TQ, 3, .2)
+    for x in (150, 662): c.rect(x - 14, 82, x + 226, 392, (92, 76, 62), 15, .6); window(c, x, 96, x + 212, 378, (58, 50, 44), 2, sill=False)
+    add(c, grime=.07)
+    # 18 cultural building: pale stone with pierced star screens in front of the glass
+    c = Canvas(W, H, base((176, 168, 150))); blocks(c, (218, 208, 186), 256, 128, 4, 3, .5, 2, .5)
+    for b in range(2):
+        x0 = b * 512 + 56; c.rect(x0, 40, x0 + 400, 440, (34, 42, 48), -20, .08, .75)
+        for i in range(8):
+            for j in range(8): cx, cy = x0 + 25 + i * 50, 65 + j * 50; q = [(cx + (25 if k % 2 == 0 else 15) * np.cos(k * np.pi / 8), cy + (25 if k % 2 == 0 else 15) * np.sin(k * np.pi / 8)) for k in range(16)]; [(dd.line(q + [q[0]], fill=f, width=6)) for dd, f in ((c.da, (196, 168, 118)), (c.dz, 9.), (c.dr, 120), (c.dm, 0))]
+        c.rect(x0 - 10, 30, x0 + 410, 42, (232, 224, 204), 14, .5); c.rect(x0 - 10, 438, x0 + 410, 450, (232, 224, 204), 14, .5)
+    c.rect(0, 470, W, 500, CB, 5, .22)
+    for x in range(16, W, 32): c.da.polygon([(x, 472), (x + 13, 485), (x, 498), (x - 13, 485)], fill=(TQ, (238, 232, 214))[x // 32 % 2])
+    streaks(c, 12); add(c, grime=.07)
+    # 19 ground floor: tiled house portal (sar-dar) with a timber double door, and a brick niche
+    c = Canvas(W, H, base((132, 100, 72)), .92); blocks(c, (190, 146, 100), 34, 11, 11, 2, .5, 1.6, .9); c.rect(0, 440, W, 512, (150, 142, 130), 8, .7)
+    c.rect(90, 14, 470, 512, (164, 120, 82), 10, .85); c.rect(106, 28, 454, 512, CB, 7, .25)
+    for i in range(18):
+        for j in range(9): px, py = 116 + i * 20, 40 + j * 20; c.da.polygon([(px, py - 9), (px + 9, py), (px, py + 9), (px - 9, py)], fill=((TQ, (240, 236, 224), GD)[(i + j) % 3]))
+    o = parch(280, 210, 300, 150); poly(c, o + [(430, 512), (130, 512)], (206, 168, 120), -10, .85); c.rect(176, 200, 384, 506, (96, 60, 36), -20, .55)
+    for x in (180, 284):
+        for y in (214, 310, 406): c.rect(x + 8, y, x + 88, y + 84, (120, 78, 46), -14, .5); c.rect(x + 22, y + 14, x + 74, y + 70, (88, 54, 32), -18, .5)
+    for x in (270, 292): c.da.ellipse([x - 6, 340, x + 6, 356], fill=(196, 160, 70))
+    o = parch(766, 230, 260, 120); poly(c, o + [(896, 430), (636, 430)], (150, 112, 78), -14, .9)
+    for i in range(8):
+        for j in range(5): px, py = 664 + i * 29, 250 + j * 36; c.da.polygon([(px, py - 14), (px + 12, py), (px, py + 14), (px - 12, py)], fill=(58, 44, 36)); c.dz.polygon([(px, py - 14), (px + 12, py), (px, py + 14), (px - 12, py)], fill=-26.)
+    streaks(c, 16); add(c, grime=.1)
+    # 20 bookshop window     21 pastry and nut shop window
+    add(shop("books"), grime=.05); add(shop("nuts"), grime=.05); return L
+def parch(cx, y0, w, h, n=20):
+    """Four-centred pointed arch, springing line y0, as polygon points."""
+    t = np.linspace(0, 1, n); x = w / 2 * np.cos(t * np.pi / 2) ** .82; y = h * np.sin(t * np.pi / 2) ** .92; l = [(cx - a, y0 - b) for a, b in zip(x, y)]; return l + [(2 * cx - a, b) for a, b in l[::-1]]
+def poly(cv, p, c, z, r, m=0): cv.da.polygon(p, fill=tuple(int(v) for v in c)); cv.dz.polygon(p, fill=float(z)); cv.dr.polygon(p, fill=int(r * 255)); cv.dm.polygon(p, fill=int(m * 255))
 
 def crack(d, w, x, y, n, a, width=1):
     for _ in range(n):
@@ -220,6 +284,13 @@ def grounds():
     q = c.out(.13, 1, 60, .08); L.append((q[0], q[1], q[2], noise(N, N, 1.6, 1, 61)))
     # 7 paint (tinted by vertex colour), worn
     m = noise(N, N, 1.2, 4, 12); g = noise(N, N, .3, 50, 13); a = np.ones((N, N, 3)) * (.86 + .14 * g)[..., None]; L.append((a, normal(g * 2, .4), .7 + 0 * g, np.clip((m * .55 + g * .45 - .33) * 6, 0, 1)))
+    # 8 square and forecourt paving: star-and-cross laid in buff, brick-red and turquoise-grey stone (4 m tile)
+    c = Canvas(N, N, base((186, 176, 156), N, N), .7); a = N // 4
+    for i in range(-1, 5):
+        for j in range(-1, 5):
+            x, y = (i + .5) * a, (j + .5) * a; st = [(x + (a * .47 if k % 2 == 0 else a * .36) * np.cos(k * np.pi / 8), y + (a * .47 if k % 2 == 0 else a * .36) * np.sin(k * np.pi / 8)) for k in range(16)]; e = R.normal(0, 5); poly(c, st, shade((168, 116, 92) if (i + j) % 2 else (124, 142, 142), e), 2.6, .65); c.da.line(st + [st[0]], fill=(214, 206, 188), width=5); st = [(x + (p - x) * .52, y + (q - y) * .52) for p, q in st]; poly(c, st, shade((206, 198, 178), e), 2.6, .6)
+            for k in range(8): c.da.line([st[k * 2], st[(k * 2 + 6) % 16]], fill=(150, 134, 112), width=3)
+    q = c.out(.09, 1, 70); L.append((q[0], q[1], q[2], noise(N, N, 1.6, 1, 71)))
     return L
 def strip(L, name):
     al = np.concatenate([np.concatenate([a, m[..., None]], -1) for a, n, r, m in L]); no = np.concatenate([np.concatenate([n, r[..., None]], -1) for a, n, r, m in L])
@@ -282,13 +353,37 @@ SHOPS = """سوپرمارکت نارون|لبنیات • خشکبار|m
 باشگاه ورزشی پهلوان|بدنسازی|k
 دوچرخه رکاب|فروش و تعمیر|f
 ظروف یکبارمصرف برگ|عمده • جزئی|f
-کابینت چوب‌نما|MDF • چوب|b""".split("\n")
+کابینت چوب‌نما|MDF • چوب|b
+کتاب‌سرای سیمرغ|ادبیات • تاریخ|c
+نشر و پخش بید مجنون|کتاب دانشگاهی|g
+کتاب‌فروشی هفت‌خوان|شاهنامه • شعر|r
+کتاب کهنه میرزا|خرید کتابخانه شخصی|b
+خانه کتاب پرستو|کودک و نوجوان|y
+لوازم‌التحریر مداد رنگی|مهندسی • هنری|p
+کتاب فنی پرگار|عمران • معماری|t
+کتاب زبان بلبل|English • Français|c
+صحافی و جلدسازی زرکوب|پایان‌نامه|k
+کتاب پزشکی بوعلی‌یار|دست‌دوم • نو|p
+نقشه و اطلس گیتی‌نما|نقشه تهران|g
+گالری خوشنویسی قلم‌نی|قاب • تذهیب|b
+قهوه‌خانه سنتی ناصری|دیزی • چای|r
+بستنی و فالوده شیرین‌کام|زعفرانی|y
+سینما ستاره شرق|دو سالن|k
+موسیقی و ساز سه‌تار|تار • سنتور|b
+ترمه و گلیم نقشینه|صنایع دستی|r
+کاشی و سرامیک لاجورد|کاشی هفت‌رنگ|c
+زعفران و زرشک قائنات‌زار|سوغات|r
+نان بربری کنجدی|تنوری|b
+جگرکی شب‌های شهر|دل • جگر • قلوه|r
+فلافل اهوازی کارون|ساندویچ سرد و گرم|y
+آبمیوه انارستان|انار • هویج‌بستنی|f
+خیاطی سوزن طلا|تعمیرات لباس|k""".split("\n")
 PAL = dict(m=((184, 26, 30), (255, 255, 255)), b=((92, 54, 28), (250, 226, 170)), p=((18, 122, 92), (255, 255, 255)), f=((52, 128, 44), (255, 240, 120)), r=((140, 20, 24), (255, 214, 96)), c=((24, 84, 150), (255, 255, 255)),
            t=((28, 40, 62), (255, 176, 46)), g=((22, 92, 62), (246, 226, 150)), y=((240, 184, 30), (150, 20, 20)), k=((26, 26, 28), (222, 186, 110)))
 FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 def signs():
-    im = Image.new("RGB", (2048, 2048), (40, 40, 40)); fn = ["Lalezar", "Vazirmatn-Black", "Katibeh", "Vazirmatn-Bold"]
-    for i, s in enumerate(SHOPS):                       # 3 x 16 cells of 682 x 128  (3.2 m x 0.6 m)
+    im = Image.new("RGB", (2048, 4096), (40, 40, 40)); fn = ["Lalezar", "Vazirmatn-Black", "Katibeh", "Vazirmatn-Bold"]
+    for i, s in enumerate(SHOPS):                       # 3 x 32 cells of 682 x 128  (3.2 m x 0.6 m)
         n, sub, p = s.split("|"); bg, fg = PAL[p]; e = R.integers(-14, 14); cell = Image.new("RGB", (682, 128), tuple(int(v) for v in shade(bg, e))); d = ImageDraw.Draw(cell)
         if i % 3 == 0:
             for y in range(128): d.line([0, y, 682, y], fill=tuple(int(v * (1.12 - .35 * y / 128)) for v in shade(bg, e)))

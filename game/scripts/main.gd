@@ -164,7 +164,7 @@ func walls() -> void:
 	b.collision_layer = 1
 	add_child(b)
 	var w: Array = idx.win
-	for k in [[Vector3(w[0], 0, 0), Vector3(2, 80, 4000)], [Vector3(w[2], 0, 0), Vector3(2, 80, 4000)], [Vector3(0, 0, w[1]), Vector3(6000, 80, 2)], [Vector3(0, 0, w[3]), Vector3(6000, 80, 2)]]:
+	for k in [[Vector3(w[0], 0, 0), Vector3(2, 80, 4000)], [Vector3(w[2], 0, 0), Vector3(2, 80, 4000)], [Vector3((w[0] + w[2]) * 0.5, 0, w[1]), Vector3(w[2] - w[0] + 40.0, 80, 2)], [Vector3((w[0] + w[2]) * 0.5, 0, w[3]), Vector3(w[2] - w[0] + 40.0, 80, 2)]]:
 		var c := CollisionShape3D.new()
 		var s := BoxShape3D.new()
 		s.size = k[1]
@@ -231,7 +231,11 @@ func reroute() -> bool:
 	if goal != Vector3.INF:
 		var q := net.nearest(car.global_position, 40.0, car.global_basis.x)
 		if not q.is_empty():
-			route_e = net.route(q.edge, net.edges_near(goal))
+			var to: Array = net.edges_near(goal)
+			if to.has(q.edge) and net.along(q.edge, goal) > net.along(q.edge, q.p) + 5.0:      # already on the right street, destination ahead
+				route_e = PackedInt32Array([q.edge])
+			else:
+				route_e = net.route(q.edge, to)
 			for e in route_e:
 				route_p.append_array(net.edge_points(e))
 	hud.route = route_p
@@ -366,6 +370,18 @@ func reset() -> void:
 	if car.fuel < 5.0:
 		car.fuel = 40.0
 	hud.say("خودرو به خیابان بازگشت", 1.6)
+## Start again at a well-known place. The world loads around it before the car is put down.
+func travel(p: Vector3, dir: Vector3) -> void:
+	var q := net.nearest(p, 120.0, dir)
+	if q.is_empty():
+		return
+	world.update(q.p, Vector3.ZERO, true)
+	world.refresh(q.p, true)
+	traffic.veh.clear()
+	car.place(q.p, atan2(-q.dir.z, q.dir.x))
+	cyaw = atan2(-q.dir.z, q.dir.x)
+	if goal != Vector3.INF:
+		reroute()
 func swap(k: String) -> void:
 	var t := car.global_transform
 	garage = k
@@ -397,7 +413,7 @@ func peds() -> void:
 		m.visible_instance_count = 0
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = m
-		n.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 300, 8000))
+		n.custom_aabb = AABB(Vector3(-9000, -200, -9000), Vector3(18000, 500, 18000))
 		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var mt: ShaderMaterial = load("res://materials/vehicle.tres").duplicate()
 		mt.set_shader_parameter("walk", 1.0)
@@ -475,7 +491,7 @@ func _process(dt: float) -> void:
 	step_peds(minf(dt, 0.1))
 	if not world.ready_near and car.linear_velocity.length() > 1.0:
 		car.linear_velocity *= 0.9
-	if p.y < -14.0 or absf(p.x) > 4000:
+	if p.y < -40.0 or p.x < net.win[0] - 60.0 or p.x > net.win[2] + 60.0 or p.z < net.win[1] - 60.0 or p.z > net.win[3] + 60.0:
 		reset()
 	var dark: bool = env.night > 0.3 or car.in_tunnel or env.weather >= 3
 	if dark != auto_l:      # automatic headlights; the button still overrides

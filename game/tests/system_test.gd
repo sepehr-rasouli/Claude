@@ -1,12 +1,14 @@
 extends SceneTree
 ## Save/resume, interruption, input, reroute, tunnel/surface and chunk-streaming checks in the real main scene (simulated, headless).
-## --part=save|input|stream|levels
+## --part=save|input|stream|levels|overlap
 var m: Node3D
 var part := ""
 var n := 0
 var fails := 0
 var saved := {}
 var stage := 0
+var x0 := -1e9
+var x1 := 1e9
 func check(ok: bool, t: String) -> void:
 	print("ok   " if ok else "FAIL ", t)
 	if not ok:
@@ -15,6 +17,10 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = a.trim_prefix("--part=")
+		if a.begins_with("--x="):      # levels: only lanes between two eastings, so that parts can run side by side
+			var v := a.trim_prefix("--x=").split(",")
+			x0 = float(v[0])
+			x1 = float(v[1])
 	if part == "save":
 		DirAccess.remove_absolute("user://save.json")
 	boot()
@@ -167,7 +173,7 @@ func p_levels() -> void:      # every lane must have drivable ground within a fe
 		for l in net.n:
 			for i in range(net.ptr[l], net.ptr[l + 1], 3):
 				var p := net.pts[i]
-				if p.x > -690 and p.x < 1490 and p.z > -690 and p.z < 590:
+				if p.x > maxf(net.win[0] + 10, x0) and p.x < minf(net.win[2] - 10, x1) and p.z > net.win[1] + 10 and p.z < net.win[3] - 10:
 					saved.chunks.get_or_add(Vector2i(floori(p.x / 100.0), floori(p.z / 100.0)), []).append(p)
 		saved.keys = saved.chunks.keys()
 		saved.bad = []
@@ -199,3 +205,41 @@ func p_levels() -> void:      # every lane must have drivable ground within a fe
 		print("     ", b)
 	check(saved.bad.size() < saved.tot * 0.005, "lane heights match drivable ground on their own level")
 	finish()
+## A traffic car that ends up inside the player's car must never throw it into the air.
+var ov_v = null
+var ov_y := 0.0
+var ov_up := 1.0
+var ov_n := 0
+var ov_i := 0
+func p_overlap() -> void:
+	if n < 200:
+		return
+	if n == 200:      # nothing drawn from a shared buffer may be limited to an area smaller than the map
+		var bad := 0
+		for x in m.find_children("*", "MultiMeshInstance3D", true, false):
+			var a: AABB = x.custom_aabb
+			if a.size != Vector3.ZERO and not (a.has_point(Vector3(m.net.win[0], 0, m.net.win[1])) and a.has_point(Vector3(m.net.win[2], 0, m.net.win[3]))):
+				bad += 1
+		check(bad == 0, "traffic and people can be drawn on the whole map")
+	if ov_i >= 12:
+		check(ov_n >= 8, "forced overlap tried %d times" % ov_n)
+		check(ov_y < 0.45, "largest rise %.2f m" % ov_y)
+		check(ov_up > 0.85, "smallest upright value %.2f" % ov_up)
+		finish()
+		return
+	var k := (n - 200) % 90
+	if k == 0:
+		var L: Array = m.traffic.veh.filter(func(q): return not q.moto and q.pos.origin.distance_to(m.car.global_position) < 250.0)
+		ov_v = L[ov_i % L.size()] if L.size() > 0 else null
+		if ov_v:
+			ov_n += 1
+			var a: float = [0.0, 0.3, 1.57, 2.6][ov_i % 4]
+			m.world.update(ov_v.pos.origin, Vector3.ZERO, true)
+			m.car.place(ov_v.pos * Vector3([0.4, -1.5, 2.2][ov_i % 3], 0, [0.2, -0.6, 0.9][ov_i % 3]), atan2(-ov_v.pos.basis.x.z, ov_v.pos.basis.x.x) + a)
+	elif k > 1 and ov_v:
+		var g := ground_y(m.car.global_position)
+		if g > -INF:
+			ov_y = maxf(ov_y, m.car.global_position.y - g)
+		ov_up = minf(ov_up, m.car.global_basis.y.y)
+	if k == 89:
+		ov_i += 1

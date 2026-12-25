@@ -88,13 +88,13 @@ func _gui_input(e: InputEvent) -> void:
 			var k := t.keys()
 			var d: float = t[k[0]].distance_to(t[k[1]])
 			if pinch > 0:
-				z = clampf(z * d / pinch, 0.2, 4.0)
+				z = clampf(z * d / pinch, 0.13, 4.0)
 		if t.size() == 2:
 			var k := t.keys()
 			pinch = t[k[0]].distance_to(t[k[1]])
 		queue_redraw()
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [4, 5]:
-		z = clampf(z * (1.15 if e.button_index == 4 else 0.87), 0.2, 4.0)
+		z = clampf(z * (1.15 if e.button_index == 4 else 0.87), 0.13, 4.0)
 		queue_redraw()
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.075, 0.095, 0.125))
@@ -105,7 +105,7 @@ func _draw() -> void:
 	for pass_ in 2:
 		for w_ in net.g.ways:
 			var w: Dictionary = w_
-			if (w.c >= 8) != (pass_ == 0):
+			if (w.c >= 8) != (pass_ == 0) or (w.c >= 9 and z < 0.32):
 				continue
 			var P := PackedVector2Array()
 			var vis := false

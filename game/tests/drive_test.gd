@@ -21,8 +21,16 @@ var names := {}
 var offs := 0
 var notready := 0
 var log_t := 0.0
+var hist := []
+var roll := 0
 # Named stops; both loops start and finish in the side street south of the square.
-const LOOPS := {"1": [["Azadi Street, eastbound", Vector3(1050, 0, -12)], ["north to Javad Akbari", Vector3(880, 0, -420)], ["start side street", Vector3(431, 0, 20)]], "2": [["north of the square (Jenah)", Vector3(-20, 0, -560)], ["residential streets, north-east", Vector3(760, 0, -420)], ["start side street", Vector3(431, 0, 20)]], "3": [["west (Lashgari)", Vector3(-560, 0, 0)], ["south (Saidi)", Vector3(120, 0, 420)], ["Ostad Moein", Vector3(733, 0, 420)], ["start side street", Vector3(431, 0, 20)]]}
+const LOOPS := {"1": [["Azadi Street, eastbound", Vector3(1050, 0, -12)], ["north to Javad Akbari", Vector3(880, 0, -420)], ["start side street", Vector3(431, 0, 20)]], "2": [["north of the square (Jenah)", Vector3(-20, 0, -560)], ["residential streets, north-east", Vector3(760, 0, -420)], ["start side street", Vector3(431, 0, 20)]], "3": [["west (Lashgari)", Vector3(-560, 0, 0)], ["south (Saidi)", Vector3(120, 0, 420)], ["Ostad Moein", Vector3(733, 0, 420)], ["start side street", Vector3(431, 0, 20)]],
+	"4": [["Azadi Street to Enghelab Square", Vector3(4640, 0, -137)], ["University of Tehran gate", Vector3(5262, 0, -160)]],
+	"5": [["back west, past Enghelab Square", Vector3(3650, 0, -110)], ["Azadi Square", Vector3(431, 0, 20)]],
+	"6": [["Kargar Street, north", Vector3(4780, 0, -480)], ["south of the square", Vector3(4850, 0, 380)], ["Jamalzadeh and Tohid area", Vector3(3700, 0, -420)], ["south-west streets", Vector3(3000, 0, 300)], ["University of Tehran gate", Vector3(5262, 0, -160)]],
+	"8": [["Enghelab Square", Vector3(4640, 0, -137)]],
+	"7": [["Yadegar underpass", Vector3(1960, 0, -520)], ["Azadi Street middle", Vector3(2500, 0, -60)], ["southern streets", Vector3(1900, 0, 480)], ["Enghelab Square", Vector3(4640, 0, -137)]]}
+const FROM := {"8": [Vector3(1900, 0, 480), Vector3.RIGHT], "5": [Vector3(5262, 0, -160), Vector3.LEFT], "6": [Vector3(5262, 0, -160), Vector3.LEFT], "7": [Vector3(2300, 0, -80), Vector3.LEFT]}
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
@@ -65,6 +73,8 @@ func _process(_d: float) -> bool:
 			m.traffic.veh.clear()
 		m.headless_opts["auto"] = "1"
 		m.env.time_scale = 0.0
+		if FROM.has(o.get("loop", "1")):
+			m.travel(FROM[o.loop][0], FROM[o.loop][1])
 		pl = Pilot.new(m.net, m.car)
 		last = m.car.global_position
 		next_leg()
@@ -76,6 +86,9 @@ func _process(_d: float) -> bool:
 	if st < 5.0:
 		km += st
 	last = p
+	hist.append([snappedf(T, 0.1), p.snapped(Vector3.ONE * 0.1), snappedf(m.car.speed, 0.1), m.car.global_basis.y.y])
+	if hist.size() > 40:
+		hist.pop_front()
 	var c := Vector2i(floori(p.x / 100.0), floori(p.z / 100.0))
 	if c != chunk:
 		chunk = c
@@ -90,11 +103,19 @@ func _process(_d: float) -> bool:
 	if air > 0.4:
 		bad("no ground under the car at %s" % p)
 	if m.car.global_basis.y.y < 0.6:
+		if roll == 0:
+			print("ROLL v %s lane %s near %s" % [hist, m.net.nearest(p, 30.0, m.car.global_basis.x).get("lane", -1), m.traffic.veh.filter(func(q): return q.pos.origin.distance_to(p) < 14.0).map(func(q): return [q.get("k", q.get("type", "")), q.pos.origin - p, q.v])])
+		roll = 1
 		bad("car rolled at %s" % p)
 	maxoff = maxf(maxoff, pl.off if legt > 2.0 else 0.0)
 	if not m.turning:
 		if m.returns > offs:
 			offs = m.returns
+			if m.goal == Vector3.INF:      # the game already announced arrival (within 28 m, other carriageway)
+				print("LEG end: %s  arrived, %.2f km so far" % [LOOPS[o.get("loop", "1")][leg][0], km / 1000.0])
+				leg += 1
+				next_leg()
+				return false
 			m.reroute()
 			if m.route_e.is_empty():
 				bad("no route after edge return at %s" % p)

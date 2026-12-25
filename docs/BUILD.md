@@ -37,9 +37,9 @@ From `pipeline/`:
 
 ```
 python3 fetch_overture.py && python3 fetch_osm.py && python3 fetch_dem.py   # only to refresh raw data
-python3 make_textures.py && python3 make_tower.py && python3 make_vehicles.py
+python3 make_textures.py && python3 make_art.py && python3 make_tower.py && python3 make_vehicles.py
 python3 make_props.py && python3 make_audio.py
-python3 build_world.py          # about 1 minute, writes game/data and docs/coverage.json
+python3 build_world.py          # 1.5 to 3 minutes, writes game/data and docs/coverage.json
 python3 coverage_map.py
 ../game/tools/bake.sh           # converts game/data to game/world, fails on any error
 ```
@@ -54,9 +54,10 @@ From `game/`:
 tools/check.sh                                              # format and syntax
 godot --headless --path . --fixed-fps 120 -s tests/physics_test.gd
 godot --headless --path . -s tests/nav_test.gd
-tests/drive.sh 200 --loop=1 --loop=2 --loop=3               # the regression drives
+tests/drive.sh 400 --loop=1 --loop=2 --loop=3 --loop=4      # the regression drives, 1 to 7
+godot --headless --path . -s tests/probe.gd -- --box=-700,900  # solid objects inside lanes, by easting
 tests/drive.sh 200 "--loop=1 --traffic=1"
-TEST=tests/system_test.gd tests/drive.sh 60 --part=input --part=stream --part=levels
+TEST=tests/system_test.gd tests/drive.sh 60 --part=input --part=stream --part=levels --part=overlap
 KEEP= TEST=tests/system_test.gd tests/drive.sh 60 --part=save
 TEST=tests/traffic_test.gd tests/drive.sh 280 "--at=431,20 --min=10"
 ```

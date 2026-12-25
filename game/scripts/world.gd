@@ -1,5 +1,5 @@
 class_name World extends Node3D
-## Streams 200 m chunks around the focus with threaded loads. Building shells of the whole district stay resident.
+## Streams 200 m chunks around the focus with threaded loads. Building shells stream in a wider ring (SHELL_R), the ground skirt is resident.
 var idx: Dictionary
 var loaded := {}
 var pending := {}
@@ -9,6 +9,10 @@ var ch := 200.0
 var win: Array
 var ready_near := false
 var near_keys := {}
+var shell_keys := {}
+var shell_on := {}
+var shell_wait := {}
+var shell_t := 0
 var load_ms := 0
 var lod := 1.0
 var fields := []
@@ -35,7 +39,8 @@ func _ready() -> void:
 		return i
 	add.call(lib("skyline"), "Skyline", false)
 	add.call(lib("outer"), "Outer", false)
-	add.call(lib("farground"), "FarGround", false)
+	for i in idx.far:
+		add.call(lib("farground_%d" % i), "FarGround%d" % i, false)
 	add.call(lib("tower"), "Tower", true)
 	add.call(lib("tower_tile"), "TowerTile", false)
 	var b := StaticBody3D.new()
@@ -49,22 +54,49 @@ func _ready() -> void:
 	b.position.y = 0.15
 	for k in idx.chunks:
 		var v := Vector2i(k[0], k[1])
-		var p := "res://world/shell/%d_%d.res" % [v.x, v.y]
-		if ResourceLoader.exists(p):
-			var i := MeshInstance3D.new()
-			i.mesh = load(p)
-			i.position = org(v)
-			shells.add_child(i)
-			i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if in_win(v) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if ResourceLoader.exists("res://world/shell/%d_%d.res" % [v.x, v.y]):
+			shell_keys[v] = true
 		if ResourceLoader.exists("res://world/near/%d_%d.scn" % [v.x, v.y]):
 			near_keys[v] = true
 func in_win(v: Vector2i) -> bool:
 	var o := org(v)
 	return o.x > win[0] - ch and o.x < win[2] + ch and o.z > win[1] - ch and o.z < win[3] + ch
+const SHELL_R := 1500.0
+func shells_update(p: Vector3, block: bool) -> void:
+	shell_t += 1
+	for k in shell_wait.keys():
+		var path := "res://world/shell/%d_%d.res" % [k.x, k.y]
+		if block and dist(k, p) < 700.0 or ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			_shell(k, ResourceLoader.load_threaded_get(path))
+			shell_wait.erase(k)
+			if not block:
+				break
+	if not block and shell_t % 15 != 0:
+		return
+	for k in shell_keys:
+		var d := dist(k, p)
+		if d < SHELL_R and not shell_on.has(k) and not shell_wait.has(k):
+			var path := "res://world/shell/%d_%d.res" % [k.x, k.y]
+			if block and d < 700.0:
+				_shell(k, load(path))
+			elif shell_wait.size() < 6 or block:
+				ResourceLoader.load_threaded_request(path)
+				shell_wait[k] = true
+		elif d > SHELL_R + 200.0 and shell_on.has(k):
+			(shell_on[k] as Node).queue_free()
+			shell_on.erase(k)
+func _shell(k: Vector2i, m: Mesh) -> void:
+	var i := MeshInstance3D.new()
+	i.mesh = m
+	i.position = org(k)
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if in_win(k) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shells.add_child(i)
+	shell_on[k] = i
 func dist(k: Vector2i, p: Vector3) -> float:
 	var o := org(k)
 	return Vector2(maxf(absf(p.x - o.x) - ch * 0.5, 0), maxf(absf(p.z - o.z) - ch * 0.5, 0)).length()
 func update(p: Vector3, vel: Vector3, block := false) -> void:
+	shells_update(p, block)
 	var ahead := p + vel * 4.0                    # prefetch in the direction of travel
 	if block:      # a teleport must not outrun chunks that are still loading in the background
 		for k in pending.keys():
@@ -112,7 +144,7 @@ func _put(k: Vector2i, s: PackedScene) -> void:
 	load_ms = maxi(load_ms, int((Time.get_ticks_usec() - t) / 1000.0))
 
 func _ranges(n: Node3D) -> void:      # signs, balconies and markings only where they are more than a few pixels
-	for q in [["Detail", 215.0], ["Marks", 300.0]]:
+	for q in [["Detail", 215.0], ["Marks", 300.0], ["Art", 480.0]]:
 		var c := n.get_node_or_null(NodePath(q[0])) as GeometryInstance3D
 		if c:
 			c.visibility_range_end = q[1] * lod
@@ -124,6 +156,8 @@ func apply_lod() -> void:
 ## Camera-centred instance fields: [source key, mesh, near, far, shadow]. One field is refreshed per frame.
 func _fields() -> void:
 	var F := [["plane", "p_plane", 0.0, 42.0, true], ["plane", "p_plane_far", 42.0, 420.0, true], ["pine", "p_pine", 0.0, 42.0, true], ["pine", "p_pine_far", 42.0, 460.0, true], ["shrub", "p_shrub", 0.0, 110.0, false], ["lamp", "p_lamp", 0.0, 330.0, false], ["pole", "p_pole", 0.0, 200.0, false], ["signal", "p_signal", 0.0, 260.0, false], ["bin", "p_bin", 0.0, 90.0, true], ["kiosk", "p_kiosk", 0.0, 200.0, true], ["shelter", "p_shelter", 0.0, 200.0, true], ["barrier", "p_barrier", 0.0, 200.0, true], ["slab", "p_slab", 0.0, 70.0, false], ["manhole", "p_manhole", 0.0, 50.0, false], ["ac", "p_ac", 0.0, 80.0, false], ["cooler", "p_cooler", 0.0, 130.0, false], ["dish", "p_dish", 0.0, 100.0, false], ["tank", "p_tank", 0.0, 130.0, false], ["motopark", "v_moto_park", 0.0, 90.0, true]]
+	for q in [["saqqa", 170.0], ["bench", 95.0], ["planter", 95.0], ["grate", 55.0], ["charity", 90.0], ["postbox", 90.0], ["phone", 120.0], ["bollard", 80.0], ["litter", 80.0], ["cart", 130.0], ["bookstall", 130.0], ["speedcam", 170.0], ["atm", 90.0], ["hydrant", 60.0], ["poster0", 170.0], ["poster1", 170.0], ["poster2", 170.0], ["poster3", 170.0], ["metro", 330.0], ["brt", 330.0], ["fbpier", 330.0], ["mdome", 420.0], ["minaret", 420.0], ["sqdome", 420.0], ["utgate", 420.0]]:
+		F.append([q[0], "p_" + q[0], 0.0, q[1], q[1] > 100.0])
 	for k in ["sedan_s", "hatch", "sedan_m", "sedan_l", "suv", "pickup"]:
 		F.append(["parked_" + k, "v_%s_parked" % k, 0.0, 26.0, true])
 		F.append(["parked_" + k, "v_%s_low" % k, 26.0, 210.0, true])
@@ -146,7 +180,7 @@ func _fields() -> void:
 		add_child(i)
 		fields.append([f, m, i])
 func refresh(p: Vector3, all := false) -> void:
-	for q in (fields.size() if all else 1):
+	for q in (fields.size() if all else 2):
 		fi = (fi + 1) % fields.size()
 		var f: Array = fields[fi][0]
 		var m: MultiMesh = fields[fi][1]
@@ -165,7 +199,12 @@ func refresh(p: Vector3, all := false) -> void:
 				var dd := Vector2(maxf(absf(p.x - (c.x + 0.5) * 25.0) - 12.5, 0), maxf(absf(p.z - (c.y + 0.5) * 25.0) - 12.5, 0)).length()
 				if dd >= f[2] and dd < far:
 					out.append_array(bf.slice(tab[c].x, tab[c].x + tab[c].y))
-		m.instance_count = out.size() / 20
-		if out.size() > 0:
+		var cnt := out.size() / 20
+		var cap := maxi(16, ceili(cnt / 64.0) * 64) if cnt > 0 else 0      # capacity moves in steps, so the GPU buffer is rarely reallocated
+		if cnt > m.instance_count or cap + 128 < m.instance_count:
+			m.instance_count = cap
+		if cnt > 0:
+			out.resize(m.instance_count * 20)
 			m.buffer = out
+		m.visible_instance_count = cnt
 		(fields[fi][2] as Node3D).visible = out.size() > 0

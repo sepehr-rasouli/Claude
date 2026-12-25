@@ -47,6 +47,9 @@ func _process(d: float) -> bool:
 			vsum += q.v
 			vn += 1
 			stuck_max = maxf(stuck_max, q.wait)
+			if o.has("where") and q.wait > 45.0 and fmod(T, 60.0) < 1.05:
+				var a: Array = tr.veh.filter(func(x): return x != q and x.pos.origin.distance_to(q.pos.origin) < 12.0).map(func(x): return [Vector3i(q.pos.affine_inverse() * x.pos.origin), x.v])
+				print("WAIT %.0f at %s lane %d con %d sig %s player %s near %s" % [q.wait, Vector3i(q.pos.origin), q.lane, m.net.g.con[q.lane], m.net.g.sig[q.lane] if m.net.g.has("sig") else "", Vector3i(q.pos.affine_inverse() * m.car.global_position), a])
 			for j in range(i + 1, tr.veh.size()):
 				var r = tr.veh[j]
 				var l: Vector3 = q.pos.affine_inverse() * r.pos.origin
@@ -60,6 +63,8 @@ func _process(d: float) -> bool:
 				var p := minf(px, pz)
 				if p > 0.25:
 					over += 1
+					if not ov.has([q, r]) and o.has("where"):
+						print("OVER %.1f at %s lanes %d/%d con %d/%d v %.1f/%.1f angle %.2f moto %s/%s" % [p, Vector3i(q.pos.origin), q.lane, r.lane, m.net.g.con[q.lane], m.net.g.con[r.lane], q.v, r.v, c, q.moto, r.moto])
 					ov[[q, r]] = ov.get([q, r], 0) + 1
 					worst = maxf(worst, p)
 	if T > float(o.get("min", 10)) * 60.0:

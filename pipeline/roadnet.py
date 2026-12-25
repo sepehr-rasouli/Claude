@@ -4,7 +4,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 from scipy.ndimage import gaussian_filter, minimum_filter, map_coordinates
 from config import *
-WIN = (-700., -600., 1500., 700.)            # playable window, metres (W,S,E,N)
+WIN = (-700., -600., 5400., 700.)            # playable window, metres (W,S,E,N)
 DRIVE = dict(trunk=(3.5, 3, .5, 3.0, 60), trunk_link=(3.6, 1, .8, 1.5, 40), primary=(3.35, 3, .5, 4.5, 60), primary_link=(3.6, 1, .8, 3., 40), secondary=(3.3, 2, .5, 3.6, 50), secondary_link=(3.6, 1, .6, 3., 40), tertiary=(3.2, 1, .8, 2.6, 40),
              tertiary_link=(3.4, 1, .6, 2.4, 30), unclassified=(3.1, 1, .5, 1.8, 30), residential=(3.0, 1, .4, 1.5, 30), living_street=(2.6, 1, .2, 1.0, 20), service=(2.6, 1, .1, 0., 15))
 # class: lane width m, default lanes per direction, extra margin per side, sidewalk width, default km/h   (widths are estimates)

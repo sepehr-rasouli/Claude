@@ -1,20 +1,27 @@
 # Source register
 
-Every outside source used by the project, with its licence and what was made from it. Accessed 24 December 2026.
+Every outside source used by the project, with its licence and what was made from it. Accessed 24 and 25 December 2026.
 
 | Source | Author / licensor | Data date | Licence and permitted use | Attribution given | Changes made | Used for |
 |---|---|---|---|---|---|---|
-| OpenStreetMap planet file `planet-261221.osm.pbf`, read by byte range from the public AWS mirror <https://osm-pds.s3.amazonaws.com> | OpenStreetMap contributors | 21 Dec 2026 | ODbL 1.0. Use, adaptation and commercial use allowed with attribution; adapted databases must be shared alike | Loading screen, full map, menu, `game/CREDITS.txt`: “© OpenStreetMap contributors” + openstreetmap.org/copyright | Cropped, projected to metres, split into edges and lanes, widths estimated where untagged | Roads, directions, turn restrictions, names, crossings, bus stops, trees, land use, tower footprint |
-| Overture Maps release `2026-12-16.0`, buildings theme, <https://overturemaps.org> | Overture Maps Foundation; includes OpenStreetMap and Microsoft ML Buildings | 16 Dec 2026 | ODbL 1.0 for this theme | Same places | Cropped, simplified, footprints touching roads removed (19), heights estimated | Building footprints |
+| OpenStreetMap planet file `planet-261221.osm.pbf`, read by byte range from the public AWS mirror <https://osm-pds.s3.amazonaws.com> | OpenStreetMap contributors | 21 Dec 2026 | ODbL 1.0. Use, adaptation and commercial use allowed with attribution; adapted databases must be shared alike | Loading screen, full map, menu, `game/CREDITS.txt`: “© OpenStreetMap contributors” + openstreetmap.org/copyright | Cropped, projected to metres, split into edges and lanes, widths estimated where untagged | Roads, directions, turn restrictions, names, crossings, bus stops, trees, land use, tower footprint. Since 0.2.0 also footbridges, metro entrances and station names, fast-bus platforms, mosques, walls and fences, cash machines, litter baskets, benches, drinking water, speed cameras, and the footprint, height and colour of the dome in Enghelab Square |
+| Overture Maps release `2026-12-16.0`, buildings theme, <https://overturemaps.org> | Overture Maps Foundation; includes OpenStreetMap and Microsoft ML Buildings | 16 Dec 2026 | ODbL 1.0 for this theme | Same places | Cropped, simplified, footprints touching roads removed (107), heights estimated | Building footprints |
 | Copernicus GLO-30 DEM, tile N35 E051 and neighbours, <https://registry.opendata.aws/copernicus-dem/> | European Union / ESA, © DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018 | 2011–2015 acquisition | Free, worldwide, commercial use allowed with the required notice | `game/CREDITS.txt`, loading screen | Smoothed under roads; ramps and underpasses cut from estimated depths; Alborz skyline ring | Terrain, gradients, mountains |
 | Vazirmatn, Lalezar, Katibeh, Markazi Text (npm packages) | The respective font projects | – | SIL OFL 1.1 | `game/CREDITS.txt` | Rasterised into sign textures; Vazirmatn embedded for the interface | Signs, plates, interface |
 | Godot Engine 4.7.2 | Godot Engine contributors | – | MIT | `game/CREDITS.txt` | None | Engine |
 | Wikipedia, “Azadi Tower”, <https://en.wikipedia.org/wiki/Azadi_Tower> | Wikipedia contributors | read 24 Dec 2026 | Facts only, no text or images copied | This table | – | Overall height (about 45 m) |
+| Wikipedia, “University of Tehran”, <https://en.wikipedia.org/wiki/University_of_Tehran> | Wikipedia contributors | read 25 Dec 2026 | Facts only | This table | – | Designer and date of the main gate (Kourosh Farzami, 1960s) |
+| Wikipedia, “Tehran Bus Rapid Transit”, <https://en.wikipedia.org/wiki/Tehran_Bus_Rapid_Transit> | Wikipedia contributors | read 25 Dec 2026 | Facts only | This table | – | That a fast-bus line runs along Azadi and Enghelab Streets |
+| Hamshahri Online, <https://www.hamshahrionline.ir/news/1069164/> | Hamshahri | read 25 Dec 2026 | Facts only | This table | – | The dome in Enghelab Square stands over the metro and is 4 m high |
+| AroundUs, main entrance of the University of Tehran, <https://aroundus.com/p/8057635-university-of-tehran-main-entrance> | AroundUs | read 25 Dec 2026 | Facts only. Weak source, unconfirmed | This table | – | Gate height of about 7.5 m |
+| Lines by Saadi, Ferdowsi and Hafez on tile bands (`pipeline/make_art.py`) | The poets, 10th–14th century | – | Public domain. Typed from general knowledge, not copied from an edition; to be checked by a Persian reader | – | Drawn as lettering on generated tilework | Ornament on facades |
 
 **Share-alike.** `game/world/graph.var`, `index.var`, the baked road and building geometry and `pipeline/raw/osm*.json`, `overture_*.geojson` are databases or works derived from ODbL data. They are published in this repository together with the scripts that produce them, which is how the project meets the ODbL offer of the derived database. Anyone redistributing the game must keep this offer and the attribution.
 
 **Not used.** No Google Maps, Google Earth or Street View material was viewed, copied, traced or measured. No photographs were used as textures or references: Wikimedia Commons was not reachable from the build machine. No third-party 3D models, textures, sounds or music are in the game; those are generated by the scripts in `pipeline/`.
 
-**Fictional.** Shop names, phone numbers, number plates, vehicle names and radio music are invented. Vehicles are original shapes with the general proportions of cars common in Iran and carry no maker's marks.
+**Drawn for this project.** The tile patterns (girih, khatam, eslimi, banna'i, shamseh), murals, posters and carpets are generated by `pipeline/make_art.py`. They follow traditional Persian geometry and motifs and do not reproduce any existing panel, mural or artist's work.
+
+**Fictional.** Poster events, shop names, phone numbers, number plates, vehicle names and radio music are invented. Vehicles are original shapes with the general proportions of cars common in Iran and carry no maker's marks.
 
 The downloaded Overture *places* file (real business listings) is deliberately not in the repository and not used.

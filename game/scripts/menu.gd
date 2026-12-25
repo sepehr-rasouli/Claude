@@ -64,6 +64,10 @@ func _ready() -> void:
 	for k in Car.SPEC:
 		cars.append([Car.SPEC[k].fa, k])
 	row("خودرو", cars, func(): return main.garage, func(x): main.swap(x))
+	var sp := []
+	for q in main.idx.spots:
+		sp.append([q[0], q])
+	row("شروع از", sp, func(): return null, func(q): main.travel(Vector3(q[1], 0, q[2]), Vector3(q[3], 0, q[4])); close())
 	row("رنگ", [["سفید", Color(0.80, 0.80, 0.78)], ["نقره‌ای", Color(0.46, 0.47, 0.49)], ["مشکی", Color(0.03, 0.03, 0.035)], ["آلبالویی", Color(0.30, 0.03, 0.04)], ["سرمه‌ای", Color(0.05, 0.10, 0.24)], ["تاکسی زرد", Color(0.86, 0.60, 0.04)]], func(): return main.car.paint, func(x): main.car.paint = x; main.car.refresh_paint())
 	row("ساعت", [["سپیده", 6.2], ["صبح", 8.5], ["ظهر", 12.5], ["عصر", 16.7], ["غروب", 17.6], ["شب", 20.5]], func(): return null, func(x): main.env.time_h = x)
 	row("گذر زمان", [["ایستا", 0.0], ["واقعی", 1.0], ["۶۰ برابر", 60.0], ["۲۰۰ برابر", 200.0]], func(): return S.ts, func(x): S.ts = x)

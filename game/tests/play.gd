@@ -35,6 +35,8 @@ func _process(_d: float) -> bool:
 		if o.has("goal"):
 			var g: PackedStringArray = o.goal.split(",")
 			m.set_goal(Vector3(float(g[0]), 0, float(g[1])), "")
+	if n == 2 or n == 7:
+		m.world.refresh(m.car.global_position, true)
 	m.headless_opts["auto"] = "1"
 	m.car.throttle = f("drive", 0)
 	m.car.steer_in = f("steer", 0)

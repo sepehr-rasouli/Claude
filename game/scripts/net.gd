@@ -10,9 +10,11 @@ var n := 0
 const C := 20.0
 var wgrid := {}
 var rev := {}
+var win: Array
 var ret := {}      # edge that leaves the finished area -> [edge that comes back in]
 func _init() -> void:
 	g = bytes_to_var(FileAccess.get_file_as_bytes("res://world/graph.var"))
+	win = g.win
 	pts = g.pts
 	ptr = g.ptr
 	n = ptr.size() - 1
@@ -72,9 +74,9 @@ func _edges_of_area() -> void:
 		if c.size() > 0:
 			ret[e] = c.slice(0, 40 if at_edge else 8)
 func border_near(p: Vector3, d: float) -> bool:
-	return p.x < -700.0 + d or p.x > 1500.0 - d or p.z < -700.0 + d or p.z > 600.0 - d
+	return p.x < win[0] + d or p.x > win[2] - d or p.z < win[1] + d or p.z > win[3] - d
 func border(p: Vector3) -> bool:
-	return absf(p.x + 700.0) < 12.0 or absf(p.x - 1500.0) < 12.0 or absf(p.z + 700.0) < 12.0 or absf(p.z - 600.0) < 12.0
+	return absf(p.x - win[0]) < 12.0 or absf(p.x - win[2]) < 12.0 or absf(p.z - win[1]) < 12.0 or absf(p.z - win[3]) < 12.0
 func at(l: int, s: float) -> Transform3D:
 	var a := ptr[l]
 	var b := ptr[l + 1] - 1
@@ -207,6 +209,20 @@ func edges_near(p: Vector3) -> Array:
 			r.append(q.edge)
 	return r
 
+## Distance along an edge of the point closest to p.
+func along(e: int, p: Vector3) -> float:
+	var P := edge_points(e)
+	var bd := 1e18
+	var s := 0.0
+	var r := 0.0
+	for i in P.size() - 1:
+		var c := Geometry3D.get_closest_point_to_segment(p, P[i], P[i + 1])
+		var d := c.distance_squared_to(p)
+		if d < bd:
+			bd = d
+			r = s + c.distance_to(P[i])
+		s += P[i].distance_to(P[i + 1])
+	return r
 func nearest_on(e: int, p: Vector3) -> Vector3:
 	var P := edge_points(e)
 	var b := P[0]

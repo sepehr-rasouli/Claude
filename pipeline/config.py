@@ -7,7 +7,7 @@ OUT = os.path.join(HERE, "..", "game", "data") # processed game data
 # Godot x = east, y = up, z = south.
 LAT0, LON0 = 35.69970, 51.33800
 # Extract window (W, S, E, N)
-BBOX = (51.3180, 35.6880, 51.3700, 35.7120)
+BBOX = (51.3180, 35.6880, 51.4030, 35.7135)
 OVERTURE_RELEASE = "2026-12-16.0"
 OVERTURE = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com"
 PLANET = "https://osm-pds.s3.amazonaws.com/2026/planet-261221.osm.pbf"

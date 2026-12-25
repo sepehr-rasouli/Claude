@@ -79,7 +79,7 @@ func setup(n: RoadNet, m: Dictionary) -> void:
 			mm.visible_instance_count = 0
 			var i := MultiMeshInstance3D.new()
 			i.multimesh = mm
-			i.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 300, 8000))
+			i.custom_aabb = AABB(Vector3(-9000, -200, -9000), Vector3(18000, 500, 18000))
 			i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			add_child(i)
@@ -464,6 +464,14 @@ func _physics_process(_dt: float) -> void:
 		if owner_[i] == null:
 			continue
 		var q: V = owner_[i]
+		# Already inside the player's car (tight merge, spawn, teleport): no solid body until they are apart, or the solver would throw the player up.
+		var rel: Vector3 = q.pos.affine_inverse() * p
+		var ax: Vector3 = q.pos.basis.inverse() * player.global_basis.x
+		var hl: float = player.geo.L * 0.5
+		var hw: float = player.geo.W * 0.5
+		if q.L * 0.5 + hl * absf(ax.x) + hw * absf(ax.z) - absf(rel.x) > 0.4 and q.hw + hl * absf(ax.z) + hw * absf(ax.x) - absf(rel.z) > 0.4 and absf(rel.y) < 2.5:
+			b.global_position = Vector3(0, -500 - i * 10, 0)
+			continue
 		var h: float = 1.6 if q.moto else meta[TYPES[q.type][0]].H - 0.35
 		var sh: BoxShape3D = b.get_child(0).shape
 		var sz := Vector3(q.L - 0.1, h, q.hw * 2.0 - 0.06)
