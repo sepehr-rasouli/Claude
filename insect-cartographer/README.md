@@ -44,13 +44,13 @@ Godot 4.8-stable, Linux, 25 December 2026. Commands are in `CLAUDE.md`.
 |---|---|---|
 | Import | 0 | 0 error lines |
 | Greybox scene, 120 frames | 0 | 0 error lines |
-| Smoke test | 0 | 127 passed, 0 failed |
+| Smoke test | 0 | 129 passed, 0 failed |
 | Main scene, 180 frames | 0 | 0 error lines |
 | Checkpoint B playthrough | 0 | 61 passed, 0 failed |
 | Mobile (Vulkan) and Compatibility (OpenGL) renderers | 0 | 0 shader errors, on a software GPU |
 | Android debug export | 0 | signed arm64 APK, no permissions requested |
 
-Not tested: a physical phone. Frame rate, heat and real Adreno or Mali drivers are unknown.
+Version 0.1.0 started on a POCO X7 Pro and then closed within seconds, matching a Godot 4.8 audio bug that 0.1.1 works around. Frame rate and heat on phones are still unmeasured.
 Godot prints one shutdown warning about two leaked audio objects. It appears on quit and affects nothing in play.
 
 ## Android export

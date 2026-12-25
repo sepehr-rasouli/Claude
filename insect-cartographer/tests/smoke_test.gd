@@ -162,6 +162,11 @@ func _test_config_and_audio() -> void:
 	var buffers: Dictionary = root.get_node("ProceduralAudio").get_script().call("bake_all_buffers")
 	for key: String in ["dew_splash", "landmark_chime", "silk_zip", "grass_flick", "silk_pluck", "wind_bed", "pen_scratch"]:
 		_check(buffers.get(key) is AudioStreamWAV and (buffers[key] as AudioStreamWAV).data.size() > 1000, "audio %s" % key)
+	# Godot 4.8 reads the frame at loop_end, so it must exist or Android crashes.
+	for key: String in buffers:
+		var stream: AudioStreamWAV = buffers[key]
+		if stream.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+			_check(stream.loop_end < stream.data.size() / 2, "%s has data past its loop end" % key)
 	# Every key passed to play_sfx in the project must be baked.
 	var pattern: RegEx = RegEx.create_from_string("play_sfx\\(\"([a-z_]+)\"(?: if [^,]+ else \"([a-z_]+)\")?")
 	for path: String in _scripts_under("res://scripts"):

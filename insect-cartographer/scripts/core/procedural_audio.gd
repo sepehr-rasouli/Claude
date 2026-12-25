@@ -4,6 +4,7 @@ extends Node
 ## before it finishes are silently skipped.
 
 const RATE: int = 22050
+const LOOP_SPARE_FRAMES: int = 4
 const POOL_SIZE: int = 10
 const BUS_AMBIENCE: StringName = &"Ambience"
 const BUS_SFX: StringName = &"SFX"
@@ -162,11 +163,15 @@ static func _ensure_bus(bus_name: StringName) -> void:
 	AudioServer.set_bus_send(index, &"Master")
 
 
+## Godot 4.8 reads one frame past `loop_end` before it wraps (godot#124849). On
+## Android that lands on a guard page and kills the app, so loops carry spare
+## frames copied from their start, which also keeps the seam silent.
 static func _wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
+	var spare: int = LOOP_SPARE_FRAMES if loop else 0
 	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(samples.size() * 2)
-	for i: int in samples.size():
-		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	bytes.resize((samples.size() + spare) * 2)
+	for i: int in samples.size() + spare:
+		bytes.encode_s16(i * 2, int(clampf(samples[i % samples.size()], -1.0, 1.0) * 32000.0))
 	var stream: AudioStreamWAV = AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE

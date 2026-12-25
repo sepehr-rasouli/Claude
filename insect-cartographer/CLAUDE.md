@@ -32,6 +32,7 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - Terrain mesh, collider and `sample_height()` use the same grid triangles (`p00, p10, p01, p10, p11, p01`). Place things with `sample_height()`.
 - Shaders: `NORMAL` and `VIEW` are view-space in `fragment()`. Clamp the base of `pow()` above zero (Adreno returns NaN for zero). In grass, turn a world offset local with `transpose(m) * v / s2`, which needs uniform instance scale.
 - `WindSystem.sample_wind_raw()` and `wind_at()` in `grass_blade.gdshader` are the same formula. Change both together.
+- Looping `AudioStreamWAV`s need spare frames after `loop_end`: Godot 4.8 reads one frame too far, which crashes on Android and passes silently on desktop. `ProceduralAudio._wav()` adds them.
 - No `GPUParticles3D`. Use pooled MultiMeshes.
 - HUD buttons read raw touches in `HudOverlay._input()`. Godot GUI buttons only follow the first finger, so do not swap them in.
 - `--script` tests are compiled before autoloads exist. Load project classes at run time with `load()`, never by class name.
