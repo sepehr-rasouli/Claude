@@ -7,7 +7,7 @@
 | Check | Result | Where |
 |---|---|---|
 | ARM64 test APK builds, signature valid (v2, v3) | Pass | Computer |
-| Install and start | Pass for **version 0.2.0**, x86-64 build, drawing switched off. **Not repeated for 0.2.0**; the same goes for every emulator row below | Emulator |
+| Install and start | Pass for **version 0.1.0**, x86-64 build, drawing switched off. **Not repeated for 0.2.0**; the same goes for every emulator row below | Emulator |
 | Picture on Android | **Not shown.** With drawing on, the emulator logged a Vulkan present error and no frame was ever seen | Emulator |
 | Offline | APK has no internet permission; the game loaded with airplane mode on | Emulator |
 | Loop 1, Azadi Square, with traffic | Pass, 5.76 km | Computer |
