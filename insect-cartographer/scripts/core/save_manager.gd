@@ -4,7 +4,7 @@ extends Node
 signal settings_changed(settings: Dictionary)
 signal progress_changed()
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const AUTOSAVE_DELAY: float = 0.8
 const DEFAULT_SETTINGS: Dictionary = {
 	"camera_sensitivity": 1.0,
@@ -14,6 +14,9 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"vol_master": 0.9,
 	"vol_ambience": 0.7,
 	"vol_sfx": 0.85,
+	"vol_music": 0.6,
+	"walk_speed": 1.0,
+	"peaceful": false,
 }
 
 var data: Dictionary = _default_data()
@@ -195,8 +198,26 @@ static func _default_data() -> Dictionary:
 		"curios": [],
 		"silk_lines": [],
 		"explored": "",
+		"game": default_game(),
 		"settings": DEFAULT_SETTINGS.duplicate(),
 	}
+
+
+## Everything the full game tracks. Values keep the type given here.
+static func default_game() -> Dictionary:
+	return {
+		"started": false, "ink": 0, "earned": 0, "hearts": GameConfig.MAX_HEARTS, "mood": 0, "milestones": 0, "tracked": "",
+		"guide": [], "feats": [], "flags": [], "upgrades": {}, "quests": {}, "stats": {}, "trials": {},
+	}
+
+
+func get_game() -> Dictionary:
+	return data["game"]
+
+
+## Call after changing the dictionary returned by get_game().
+func touch() -> void:
+	_queue_save()
 
 
 static func _read_json(path: String) -> Variant:
@@ -223,6 +244,15 @@ func _merge_loaded(loaded: Dictionary) -> void:
 		data["explored"] = loaded["explored"]
 	if loaded.get("spool") is float:
 		data["spool"] = loaded["spool"]
+	if loaded.get("game") is Dictionary:
+		var saved: Dictionary = loaded["game"]
+		var game: Dictionary = data["game"]
+		for key: String in game:
+			var value: Variant = saved.get(key)
+			if game[key] is int and not game[key] is bool and (value is float or value is int):
+				game[key] = int(value)
+			elif typeof(value) == typeof(game[key]):
+				game[key] = value
 	if loaded.get("settings") is Dictionary:
 		var incoming: Dictionary = loaded["settings"]
 		var settings: Dictionary = data["settings"]

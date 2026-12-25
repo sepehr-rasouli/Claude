@@ -7,8 +7,9 @@ signal state_changed(state: MoveState)
 signal landed(impact: float)
 signal dew_splashed(amount: float)
 signal rescued
+signal jumped
 
-enum MoveState { SURFACE, SILK_WALK, AIRBORNE, RAPPEL, SURVEY }
+enum MoveState { SURFACE, SILK_WALK, AIRBORNE, RAPPEL, SURVEY, TUCK }
 
 const STEP_LENGTH: float = 0.55
 const WALL_PROBE: float = 1.25
@@ -18,7 +19,7 @@ const SILK_LATCH_AIR: float = 1.7
 const SILK_LATCH_SURFACE: float = 2.3
 const EDGE_MARGIN: float = 4.0
 const GLIDE_BRAKE: float = 900.0
-const RAPPEL_SPEED: float = 30.0
+const RAPPEL_SPEED: float = 18.0
 const RAPPEL_MAX: float = 90.0
 const DEW_SPOOL_REFILL: float = 25.0
 
@@ -30,11 +31,24 @@ var surface_type: int = GameConfig.SurfaceType.DAMP_MOSS
 var world_half: float = LandmarkData.WORLD_HALF
 var spawn_point: Vector3 = Vector3(0.0, 2.0, 0.0)
 var reduced_motion: bool = false
+## Set by settings and upgrades.
+var speed_scale: float = 1.0
+var glide_fall: float = GameConfig.GLIDE_FALL_CAP
+var grip_bonus: float = 0.0
+var sneaking: bool = false
+## Seconds of thistledown lift left, and upward air speed at this spot.
+var float_time: float = 0.0
+var updraft: float = 0.0
+## When set, replaces the lawn's edges, and falling below `floor_y` rescues.
+var area_bounds: AABB = AABB()
+var floor_y: float = GameConfig.RESCUE_Y
+var tuck_time: float = 0.0
+var still_time: float = 0.0
 
 var _cam: MacroCamera
 var _silk: SilkManager
 var _router: InputRouter
-var _beacons: Array[LandmarkBeacon] = []
+var _sketchables: Array[Sketchable] = []
 var _rig: BugRigIK
 var _rig_basis: Basis = Basis.IDENTITY
 var _rig_pos: Vector3 = Vector3.ZERO
@@ -61,7 +75,7 @@ var _rappel_normal: Vector3 = Vector3.DOWN
 var _rappel_len: float = 0.0
 var _swing: Vector2 = Vector2.ZERO
 var _swing_vel: Vector2 = Vector2.ZERO
-var _survey_beacon: LandmarkBeacon
+var _survey_beacon: Sketchable
 var _survey_progress: float = 0.0
 var _survey_from: MoveState = MoveState.SURFACE
 
@@ -102,23 +116,25 @@ func attach_dependencies(cam: MacroCamera, silk: SilkManager, router: InputRoute
 	_cam = cam
 	_silk = silk
 	_router = router
-	_beacons = beacons
+	_sketchables.clear()
+	for beacon: LandmarkBeacon in beacons:
+		_sketchables.append(beacon)
 
 
 func is_gliding() -> bool:
-	return move_state == MoveState.AIRBORNE and _router != null and _router.is_jump_pressed() and velocity.y < 0.0 and _air_time > 0.12
+	return move_state == MoveState.AIRBORNE and _router != null and _router.is_jump_pressed() and (velocity.y < 0.0 or (updraft > 0.0 and velocity.y < updraft + 2.0)) and _air_time > 0.12
 
 
 func get_survey_progress() -> float:
 	return _survey_progress
 
 
-## Nearest uncharted landmark within reach, or null.
-func get_survey_target() -> LandmarkBeacon:
-	var best: LandmarkBeacon = null
+## Nearest thing within reach that is not in the atlas yet, or null.
+func get_survey_target() -> Sketchable:
+	var best: Sketchable = null
 	var best_d: float = INF
-	for beacon: LandmarkBeacon in _beacons:
-		if not is_instance_valid(beacon) or beacon.is_discovered():
+	for beacon: Sketchable in _sketchables:
+		if not is_instance_valid(beacon) or beacon.is_discovered() or not beacon.is_sketchable():
 			continue
 		var d: float = global_position.distance_to(beacon.global_position)
 		if d < beacon.survey_radius and d < best_d:
@@ -129,6 +145,35 @@ func get_survey_target() -> LandmarkBeacon:
 
 func can_rappel() -> bool:
 	return move_state == MoveState.SILK_WALK or (move_state == MoveState.SURFACE and _normal.y < 0.25)
+
+
+func walk_speed() -> float:
+	return GameConfig.PLAYER_WALK_SPEED * speed_scale * (0.45 if sneaking else 1.0)
+
+
+## Legs in, playing dead. Hunters lose interest.
+func is_hidden() -> bool:
+	return tuck_time > 0.5
+
+
+## Is there a roof within `reach` overhead?
+func is_sheltered(reach: float = 70.0) -> bool:
+	return _ray(global_position + Vector3.UP * 0.2, global_position + Vector3.UP * reach)
+
+
+## Throws the beetle into the air: bounces, knocks and gusts.
+func launch(new_velocity: Vector3, lock: float = 0.18) -> void:
+	_thread.visible = false
+	_line = null
+	_silk_lock = 0.5
+	_coyote = 0.0
+	velocity = new_velocity
+	_set_state(MoveState.AIRBORNE)
+	_latch_lock = lock
+
+
+func add_sketchable(item: Sketchable) -> void:
+	_sketchables.append(item)
 
 
 func get_silk_anchor_fallback() -> Vector3:
@@ -144,6 +189,10 @@ func apply_dew_splash(wetness_amount: float) -> void:
 
 ## Returns to the last level ground the beetle stood on.
 func force_rescue() -> void:
+	if area_bounds.has_volume():
+		teleport(spawn_point)
+		rescued.emit()
+		return
 	velocity = Vector3.ZERO
 	_line = null
 	_thread.visible = false
@@ -201,8 +250,12 @@ func _physics_process(delta: float) -> void:
 			_tick_rappel(delta)
 		MoveState.SURVEY:
 			_tick_survey(delta)
+		MoveState.TUCK:
+			_tick_tuck(delta)
+	still_time = still_time + delta if velocity.length() < 1.5 else 0.0
+	float_time = maxf(float_time - delta, 0.0)
 	_clamp_to_world()
-	if global_position.y < GameConfig.RESCUE_Y:
+	if global_position.y < floor_y:
 		force_rescue()
 	_update_presentation(delta)
 
@@ -212,7 +265,7 @@ func _physics_process(delta: float) -> void:
 func _update_move_dir(delta: float) -> void:
 	var stick: Vector2 = _router.move_vec if _router != null else Vector2.ZERO
 	_move_amount = minf(stick.length(), 1.0)
-	var up: Vector3 = _normal if move_state == MoveState.SURFACE or move_state == MoveState.SURVEY else Vector3.UP
+	var up: Vector3 = _normal if move_state == MoveState.SURFACE or move_state == MoveState.SURVEY or move_state == MoveState.TUCK else Vector3.UP
 	var cam_fwd: Vector3 = Vector3.FORWARD
 	var cam_right: Vector3 = Vector3.RIGHT
 	if _cam != null:
@@ -240,7 +293,7 @@ func _update_move_dir(delta: float) -> void:
 # --- Surface ---------------------------------------------------------------
 
 func _tick_surface(delta: float) -> void:
-	if _try_begin_survey() or _try_begin_rappel():
+	if _try_begin_survey() or _try_begin_rappel() or _try_tuck():
 		return
 	if _jump_buffer > 0.0:
 		_jump()
@@ -248,9 +301,10 @@ func _tick_surface(delta: float) -> void:
 	if _try_enter_silk(SILK_LATCH_SURFACE, true):
 		return
 	var params: Dictionary = GameConfig.get_surface_params(surface_type)
-	var grip: float = float(params["grip"]) * (1.0 - float(params["wet_loss"]) * wetness)
-	var slick: float = float(params["slick"])
-	var goal: Vector3 = _move_dir * (_move_amount * GameConfig.PLAYER_WALK_SPEED * float(params["speed_mult"]))
+	var grip: float = float(params["grip"]) * (1.0 - float(params["wet_loss"]) * wetness * (1.0 - grip_bonus))
+	var slick: float = float(params["slick"]) * (1.0 - grip_bonus)
+	grip = lerpf(grip, 1.0, grip_bonus)
+	var goal: Vector3 = _move_dir * (_move_amount * walk_speed() * float(params["speed_mult"]))
 	velocity = velocity - _normal * velocity.dot(_normal)
 	velocity = velocity.lerp(goal, MathNoise.damp(14.0 * grip, delta))
 	if slick > 0.0:
@@ -331,6 +385,7 @@ func _jump() -> void:
 		_silk.pluck_line(_line, 0.9)
 	_line = null
 	ProceduralAudio.play_sfx("jump", randf_range(0.95, 1.06), -9.0)
+	jumped.emit()
 	_set_state(MoveState.AIRBORNE)
 
 
@@ -342,11 +397,16 @@ func _tick_air(delta: float) -> void:
 		_jump()
 	var gliding: bool = is_gliding()
 	velocity.y -= GameConfig.GRAVITY_ACCEL * delta
-	var cap: float = GameConfig.GLIDE_FALL_CAP if gliding else GameConfig.TERMINAL_FALL_SPEED
+	var cap: float = glide_fall if gliding else GameConfig.TERMINAL_FALL_SPEED
+	if float_time > 0.0:
+		cap = 5.0
 	if velocity.y < -cap:
 		# Opening the wings brakes hard but not instantly.
 		velocity.y = minf(velocity.y + GLIDE_BRAKE * delta, -cap)
-	var steer: Vector3 = _move_dir * (_move_amount * GameConfig.PLAYER_WALK_SPEED * (1.35 if gliding else 1.0))
+	if gliding and updraft > 0.0:
+		velocity.y = move_toward(velocity.y, updraft, (GameConfig.GRAVITY_ACCEL + 160.0) * delta)
+	var air_speed: float = GameConfig.GLIDE_SPEED if gliding or float_time > 0.0 else GameConfig.PLAYER_WALK_SPEED
+	var steer: Vector3 = _move_dir * (_move_amount * air_speed * speed_scale)
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).lerp(steer, MathNoise.damp(4.0 if gliding else 3.0, delta))
 	if gliding:
 		flat += WindSystem.sample_wind(global_position) * (26.0 * delta)
@@ -378,7 +438,7 @@ func _land(collision: KinematicCollision3D) -> void:
 		surface_type = SurfaceMeta.read(collision.get_collider())
 		global_position = contact + _normal * GameConfig.GROUND_CLEARANCE
 	velocity = (velocity - _normal * velocity.dot(_normal)) * 0.45
-	velocity = velocity.limit_length(GameConfig.PLAYER_WALK_SPEED)
+	velocity = velocity.limit_length(walk_speed())
 	current_fwd = MathNoise.tangent(current_fwd, _normal, MathNoise.any_tangent(_normal))
 	_ref_fwd = MathNoise.tangent(_ref_fwd, _normal, current_fwd)
 	_set_state(MoveState.SURFACE)
@@ -435,7 +495,7 @@ func _tick_silk(delta: float) -> void:
 	# On a near-vertical strand the stick climbs instead of matching a heading.
 	var along: float = _move_dir.dot(flat.normalized()) if flat.length() > 0.35 else signf(tangent.y) * -_router.move_vec.y
 	along = 0.0 if absf(along) < 0.2 else along
-	var speed: float = GameConfig.PLAYER_WALK_SPEED * float(GameConfig.get_surface_params(GameConfig.SurfaceType.SILK_LINE)["speed_mult"])
+	var speed: float = walk_speed() * float(GameConfig.get_surface_params(GameConfig.SurfaceType.SILK_LINE)["speed_mult"])
 	var advance: float = along * _move_amount * speed
 	velocity = velocity.lerp(tangent * advance, MathNoise.damp(12.0, delta))
 	_line_t += velocity.dot(tangent) * delta / maxf(_line.span_length, 1.0)
@@ -541,7 +601,7 @@ func _end_rappel() -> void:
 func _try_begin_survey() -> bool:
 	if _router == null or not _router.is_held(&"survey"):
 		return false
-	var target: LandmarkBeacon = get_survey_target()
+	var target: Sketchable = get_survey_target()
 	if target == null:
 		return false
 	_survey_beacon = target
@@ -555,7 +615,7 @@ func _try_begin_survey() -> bool:
 
 func _tick_survey(delta: float) -> void:
 	var line_lost: bool = _survey_from == MoveState.SILK_WALK and not is_instance_valid(_line)
-	if line_lost or not _router.is_held(&"survey") or not is_instance_valid(_survey_beacon):
+	if line_lost or not _router.is_held(&"survey") or not is_instance_valid(_survey_beacon) or not _survey_beacon.is_sketchable():
 		_end_survey()
 		return
 	if _survey_from == MoveState.SILK_WALK:
@@ -564,7 +624,7 @@ func _tick_survey(delta: float) -> void:
 	current_fwd = _turn_toward(current_fwd, look, 6.0, delta)
 	_survey_progress += delta / maxf(_survey_beacon.hold_seconds, 0.05)
 	if _survey_progress >= 1.0:
-		var beacon: LandmarkBeacon = _survey_beacon
+		var beacon: Sketchable = _survey_beacon
 		_end_survey()
 		beacon.complete_discovery()
 
@@ -580,6 +640,26 @@ func _end_survey() -> void:
 		_set_state(_survey_from)
 
 
+# --- Tuck -----------------------------------------------------------------
+
+func _try_tuck() -> bool:
+	if _router == null or not _router.is_held(&"rappel") or _normal.y < 0.25:
+		return false
+	velocity = Vector3.ZERO
+	tuck_time = 0.0
+	ProceduralAudio.play_footstep(surface_type, 1.0)
+	_set_state(MoveState.TUCK)
+	return true
+
+
+func _tick_tuck(delta: float) -> void:
+	tuck_time += delta
+	velocity = Vector3.ZERO
+	if not _router.is_held(&"rappel") or _jump_buffer > 0.0:
+		_jump_buffer = 0.0
+		_set_state(MoveState.SURFACE)
+
+
 # --- Shared ----------------------------------------------------------------
 
 func _set_state(next: MoveState) -> void:
@@ -589,6 +669,10 @@ func _set_state(next: MoveState) -> void:
 		_survey_progress = 0.0
 		ProceduralAudio.set_pen_scratch_active(false)
 	move_state = next
+	if next != MoveState.TUCK:
+		tuck_time = 0.0
+	if next == MoveState.SURFACE:
+		float_time = 0.0
 	if next == MoveState.AIRBORNE:
 		_air_time = 0.0
 		_normal = Vector3.UP
@@ -608,6 +692,9 @@ func _turn_toward(from: Vector3, to: Vector3, rate: float, delta: float) -> Vect
 
 
 func _clamp_to_world() -> void:
+	if area_bounds.has_volume():
+		global_position = global_position.clamp(area_bounds.position, area_bounds.end)
+		return
 	var limit: float = world_half - EDGE_MARGIN
 	var pos: Vector3 = global_position
 	if absf(pos.x) <= limit and absf(pos.z) <= limit:
@@ -632,7 +719,8 @@ func _update_presentation(delta: float) -> void:
 	_rig.reduced_motion = reduced_motion
 	_rig.on_line = move_state == MoveState.SILK_WALK or (move_state == MoveState.SURVEY and _survey_from == MoveState.SILK_WALK)
 	var on_feet: bool = move_state == MoveState.SURFACE or move_state == MoveState.SILK_WALK or move_state == MoveState.SURVEY
-	if _rig.update_rig(delta, velocity.length(), on_feet, is_gliding(), wetness):
+	_rig.tucked = move_state == MoveState.TUCK
+	if _rig.update_rig(delta, velocity.length(), on_feet or move_state == MoveState.TUCK, is_gliding() or float_time > 0.0, wetness):
 		ProceduralAudio.play_footstep(surface_type, 0.45)
 	var sheltered: float = clampf(-_normal.y, 0.0, 1.0) * 0.8
 	WindSystem.set_occlusion(lerpf(WindSystem.current_occlusion, sheltered, MathNoise.damp(3.0, delta)), sheltered)

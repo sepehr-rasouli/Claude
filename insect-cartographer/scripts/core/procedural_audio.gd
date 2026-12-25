@@ -8,6 +8,7 @@ const LOOP_SPARE_FRAMES: int = 4
 const POOL_SIZE: int = 10
 const BUS_AMBIENCE: StringName = &"Ambience"
 const BUS_SFX: StringName = &"SFX"
+const BUS_MUSIC: StringName = &"Music"
 
 var buffers: Dictionary = {}
 
@@ -15,6 +16,9 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next_voice: int = 0
 var _wind_player: AudioStreamPlayer
 var _pen_player: AudioStreamPlayer
+var _cricket_player: AudioStreamPlayer
+var _music: MusicBox
+var _night: bool = false
 var _bake_task: int = -1
 var _baked: Dictionary = {}
 var _pen_active: bool = false
@@ -27,6 +31,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_bus(BUS_AMBIENCE)
 	_ensure_bus(BUS_SFX)
+	_ensure_bus(BUS_MUSIC)
 	for i: int in POOL_SIZE:
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		voice.bus = BUS_SFX
@@ -40,6 +45,13 @@ func _ready() -> void:
 	_pen_player.bus = BUS_SFX
 	_pen_player.volume_db = -14.0
 	add_child(_pen_player)
+	_cricket_player = AudioStreamPlayer.new()
+	_cricket_player.bus = BUS_AMBIENCE
+	_cricket_player.volume_db = -60.0
+	add_child(_cricket_player)
+	_music = MusicBox.new()
+	_music.name = "MusicBox"
+	add_child(_music)
 	_bake_task = WorkerThreadPool.add_task(_bake_on_worker, false, "Bake procedural audio")
 
 
@@ -54,6 +66,9 @@ func _exit_tree() -> void:
 	_wind_player.stream = null
 	_pen_player.stop()
 	_pen_player.stream = null
+	_cricket_player.stop()
+	_cricket_player.stream = null
+	_music.stop()
 
 
 func _process(delta: float) -> void:
@@ -64,8 +79,12 @@ func _process(delta: float) -> void:
 		_wind_player.stream = buffers["wind_bed"]
 		_wind_player.play()
 		_pen_player.stream = buffers["pen_scratch"]
+		_cricket_player.stream = buffers["crickets"]
+		_cricket_player.play()
+		_music.buffers = buffers
 	_wind_level = lerpf(_wind_level, _wind_target, 1.0 - exp(-2.5 * delta))
 	_wind_player.volume_db = linear_to_db(maxf(_wind_level, 0.001))
+	_cricket_player.volume_db = move_toward(_cricket_player.volume_db, -16.0 if _night else -60.0, delta * 12.0)
 
 
 func play_footstep(surf: int, impact: float = 1.0) -> void:
@@ -113,10 +132,16 @@ func update_wind_bed(exposed: float, muffle: float) -> void:
 	_wind_target = clampf(0.10 + exposed * 0.45, 0.0, 1.0) * (1.0 - 0.75 * clampf(muffle, 0.0, 1.0))
 
 
-func apply_volumes(m: float, a: float, s: float) -> void:
+func set_music_mood(mood: int) -> void:
+	_music.mood = mood
+	_night = mood == 4
+
+
+func apply_volumes(m: float, a: float, s: float, music: float = 0.6) -> void:
 	_set_bus_level(&"Master", m)
 	_set_bus_level(BUS_AMBIENCE, a)
 	_set_bus_level(BUS_SFX, s)
+	_set_bus_level(BUS_MUSIC, music)
 
 
 func _bake_on_worker() -> void:
@@ -141,6 +166,20 @@ static func bake_all_buffers() -> Dictionary:
 		"grass_flick": _wav(_noise_hit(0.13, 26.0, 0.6, 0.45, 20)),
 		"map_open": _wav(_noise_hit(0.30, 11.0, 0.28, 0.6, 21)),
 		"ui_tick": _wav(_tone(0.04, 940.0, 880.0, 90.0, 0.35)),
+		"coin": _wav(_mix(_bell(0.35, 1175.0, 9.0, 0.32), _delay(_bell(0.3, 1568.0, 10.0, 0.26), 0.05))),
+		"heal": _wav(_mix(_bell(0.8, 587.33, 5.0, 0.30), _delay(_bell(0.7, 880.0, 5.0, 0.28), 0.10))),
+		"hurt": _wav(_mix(_tone(0.30, 330.0, 120.0, 9.0, 0.6), _noise_hit(0.22, 16.0, 0.35, 0.5, 22))),
+		"thud": _wav(_mix(_tone(0.22, 120.0, 55.0, 14.0, 0.7), _noise_hit(0.16, 24.0, 0.15, 0.6, 23))),
+		"bounce": _wav(_mix(_tone(0.34, 170.0, 620.0, 9.0, 0.5), _tone(0.30, 340.0, 930.0, 12.0, 0.2))),
+		"hiss": _wav(_noise_hit(0.55, 6.0, 0.85, 0.32, 24)),
+		"gust": _wav(_gust(3.0)),
+		"chirp": _wav(_mix(_tone(0.11, 2600.0, 3400.0, 14.0, 0.35), _mix(_delay(_tone(0.11, 3300.0, 2500.0, 14.0, 0.35), 0.15), _delay(_tone(0.20, 2700.0, 3700.0, 9.0, 0.35), 0.31)))),
+		"talk": _wav(_mix(_tone(0.09, 420.0, 520.0, 20.0, 0.35), _mix(_delay(_tone(0.09, 560.0, 470.0, 20.0, 0.35), 0.10), _delay(_tone(0.13, 480.0, 640.0, 16.0, 0.35), 0.21)))),
+		"quest": _wav(_mix(_mix(_bell(0.9, 440.0, 4.5, 0.28), _delay(_bell(0.8, 554.37, 4.5, 0.26), 0.10)), _delay(_bell(0.9, 659.25, 4.0, 0.28), 0.20))),
+		"mus_harp": _wav(_pluck(1.8, MusicBox.ROOT_HZ, 0.7, 25)),
+		"mus_bell": _wav(_bell(2.2, MusicBox.ROOT_HZ, 2.2, 0.42)),
+		"mus_pad": _wav(_pad(4.4, MusicBox.ROOT_HZ, 0.42)),
+		"crickets": _wav(_cricket_loop(2.0), true),
 		"pen_scratch": _wav(_pen_loop(1.0), true),
 		"wind_bed": _wav(_wind_loop(4.0), true),
 	}
@@ -251,6 +290,44 @@ static func _pen_loop(seconds: float) -> PackedFloat32Array:
 		var t: float = float(i) / float(out.size())
 		low += (rng.randf_range(-1.0, 1.0) - low) * 0.6
 		out[i] = low * maxf(0.0, sin(TAU * t * 5.0)) * 0.5
+	return out
+
+
+## Slow swell of three detuned partials, for chords under the melody.
+static func _pad(seconds: float, hz: float, gain: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(seconds)
+	for i: int in out.size():
+		var t: float = float(i) / float(RATE)
+		var u: float = t / seconds
+		var w: float = TAU * hz * t
+		var body: float = sin(w) + 0.5 * sin(w * 1.004 + 0.6) + 0.18 * sin(w * 2.0) + 0.06 * sin(w * 3.0)
+		out[i] = body * sin(PI * pow(u, 0.6)) * gain * 0.55
+	return out
+
+
+## One breath of wind, rising and falling.
+static func _gust(seconds: float) -> PackedFloat32Array:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 33
+	var out: PackedFloat32Array = _buffer(seconds)
+	var low: float = 0.0
+	for i: int in out.size():
+		var u: float = float(i) / float(out.size())
+		var swell: float = pow(sin(PI * u), 2.0)
+		low += (rng.randf_range(-1.0, 1.0) - low) * (0.04 + 0.16 * swell)
+		out[i] = low * swell * 2.2
+	return out
+
+
+## Two crickets answering each other. Whole cycles, so the loop is seamless.
+static func _cricket_loop(seconds: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(seconds)
+	for i: int in out.size():
+		var u: float = float(i) / float(out.size())
+		var t: float = float(i) / float(RATE)
+		var near: float = pow(maxf(sin(TAU * u * 2.0), 0.0), 0.5) * maxf(sin(TAU * u * 60.0), 0.0)
+		var far: float = pow(maxf(-sin(TAU * u * 2.0), 0.0), 0.7) * maxf(sin(TAU * u * 46.0), 0.0) * 0.45
+		out[i] = (near * sin(TAU * 4200.0 * t) + far * sin(TAU * 3700.0 * t)) * 0.35
 	return out
 
 

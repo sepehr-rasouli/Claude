@@ -18,17 +18,20 @@ const PROBE_MASK: int = LAYER_WORLD | LAYER_GRASS
 const BASIN_HALF_EXTENT: float = 900.0
 const SUN_DIR: Vector3 = Vector3(-0.748, 0.407, -0.524)
 
-const PLAYER_WALK_SPEED: float = 46.0
+const PLAYER_WALK_SPEED: float = 21.0
 const GRAVITY_ACCEL: float = 195.0
 const TERMINAL_FALL_SPEED: float = 160.0
-const GLIDE_FALL_CAP: float = 68.0
+const GLIDE_FALL_CAP: float = 30.0
+const GLIDE_SPEED: float = 34.0
 const JUMP_UP_IMPULSE: float = 76.0
-const JUMP_FWD_IMPULSE: float = 32.0
+const JUMP_FWD_IMPULSE: float = 20.0
 const GROUND_CLEARANCE: float = 0.95
 
 const MAX_SILK_SPAN: float = 150.0
 const MIN_SILK_SPAN: float = 14.0
 const MAX_SILK_LINES: int = 12
+const MAX_HEARTS: int = 3
+const HURT_GRACE: float = 1.8
 const MAX_SPOOL: float = 100.0
 const SPOOL_BASE_COST: float = 12.0
 const SPOOL_PER_MM: float = 0.18

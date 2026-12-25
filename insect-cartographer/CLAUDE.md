@@ -1,6 +1,6 @@
 # Insect Cartographer
 
-Godot 4.8-stable, Android first. A beetle maps seven landmarks on a lawn. World units are millimetres.
+Godot 4.8-stable, Android first. A beetle maps a lawn, helps its neighbours and crosses to the Great Table. World units are millimetres.
 
 ## Checks
 
@@ -11,6 +11,7 @@ godot --headless --path . --import
 godot --headless --path . --quit-after 120 res://scenes/test_greybox.tscn > /tmp/ic_gb.log 2>&1
 godot --headless --path . --script res://tests/smoke_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/checkpoint_b_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/game_test.gd
 godot --headless --path . --quit-after 180 res://scenes/main.tscn > /tmp/ic_run.log 2>&1
 grep -cE 'SCRIPT ERROR|^ERROR:|SHADER ERROR' /tmp/ic_gb.log /tmp/ic_run.log   # 0 and 0
 ```
@@ -22,6 +23,9 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - `scripts/core`: autoloads `GameConfig`, `WindSystem`, `SaveManager`, `ProceduralAudio`.
 - `scripts/world/world_root.gd`: terrain, actors, UI, pause, saving and settings shared by both scenes. `greybox_root.gd` (test scene) and `diorama_builder.gd` (main scene) only add scenery and beacons.
 - `scripts/data/landmark_data.gd`: the only place landmark ids and coordinates live.
+- `scripts/game/game_director.gd`: ink, hearts, quests, feats, upgrades and the finale. It exists only in the main scene. Everything that counts progress goes through it.
+- `scripts/data/quest_data.gd`, `guide_data.gd`, `upgrade_data.gd`, `lawn_layout.gd`: story, creatures, shop and positions. Change content there first.
+- `scripts/creatures`: `Critter` and `JumpingSpider` extend `Sketchable`, as `LandmarkBeacon` does. Models come from `creature_meshes.gd`, face -Z and stand at y = 0.
 - `scripts/player`, `scripts/silk`, `scripts/ui`, `scripts/util`: as named.
 
 ## Rules
@@ -37,6 +41,10 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - HUD buttons read raw touches in `HudOverlay._input()`. Godot GUI buttons only follow the first finger, so do not swap them in.
 - `--script` tests are compiled before autoloads exist. Load project classes at run time with `load()`, never by class name.
 - Tests set `SaveManager.save_path` to their own file first. Keep it that way so they never touch a real save.
+
+- Progress lives in `SaveManager.get_game()`. Add new keys to `default_game()` with the right type, and call `touch()` after a change. JSON turns nested ints into floats, so cast on read.
+- New menus must be added to `DioramaBuilder._is_menu_open()`, which decides when the game pauses.
+- Tests set `show_title = false` on the main scene before adding it to the tree.
 
 ## Android
 

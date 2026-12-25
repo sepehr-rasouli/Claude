@@ -1,5 +1,5 @@
 class_name LandmarkBeacon
-extends Node3D
+extends Sketchable
 ## A chartable place. Uncharted beacons pulse; charted ones settle into a
 ## moss-and-brass collar. Beacons never collide.
 
@@ -11,11 +11,7 @@ const CELEBRATE_TIME: float = 1.15
 
 var beacon_id: String = ""
 var kind: String = "camp_moss"
-var title: String = ""
-var note: String = ""
 var accent: Color = Color("d9a441")
-var survey_radius: float = 13.0
-var hold_seconds: float = GameConfig.SURVEY_HOLD_SEC
 
 var _discovered: bool = false
 var _celebrate: float = -1.0
@@ -33,6 +29,7 @@ func setup(id: String, stamp_kind: String, display_title: String, field_note: St
 	title = display_title
 	note = field_note
 	accent = accent_color
+	survey_radius = 13.0
 	hold_seconds = GameConfig.CURIO_HOLD_SEC if kind == "curio" else GameConfig.SURVEY_HOLD_SEC
 	name = "Beacon_%s" % id
 	_build_marker()

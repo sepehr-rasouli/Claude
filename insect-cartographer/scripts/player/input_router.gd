@@ -5,6 +5,7 @@ extends Node
 
 signal toggle_map_requested
 signal pause_requested
+signal journal_requested
 
 const STICK_RADIUS: float = 92.0
 const STICK_DEADZONE: float = 0.14
@@ -25,6 +26,8 @@ var move_vec: Vector2 = Vector2.ZERO
 var cam_delta: Vector2 = Vector2.ZERO
 ## True after a touch, so the HUD can show thumb controls.
 var touch_mode: bool = false
+## Keyboard sneak. Touch and pads sneak by tilting the stick halfway.
+var sneak_held: bool = false
 
 var _held: Dictionary[StringName, bool] = {}
 var _latched: Dictionary[StringName, bool] = {}
@@ -44,6 +47,7 @@ func _process(delta: float) -> void:
 		move_vec = Vector2.ZERO
 		return
 	var keys: Vector2 = Input.get_vector(&"ic_left", &"ic_right", &"ic_forward", &"ic_back", 0.18)
+	sneak_held = Input.is_action_pressed(&"ic_sneak")
 	move_vec = (keys + _stick_vector()).limit_length(1.0)
 	var look: Vector2 = Input.get_vector(&"ic_look_left", &"ic_look_right", &"ic_look_up", &"ic_look_down", 0.15)
 	if look != Vector2.ZERO:
@@ -56,6 +60,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"ic_pause"):
 		pause_requested.emit()
+		return
+	if event.is_action_pressed(&"ic_journal"):
+		journal_requested.emit()
 		return
 	if get_tree().paused:
 		return
@@ -82,12 +89,15 @@ func apply_settings(sens: float, invert: bool) -> void:
 
 ## Actions: jump, survey, silk, reel, rappel, and the one-shots map and pause.
 func set_virtual_action(action_name: StringName, pressed: bool) -> void:
-	if action_name == &"map" or action_name == &"pause":
+	if action_name == &"map" or action_name == &"pause" or action_name == &"journal":
 		if pressed:
-			if action_name == &"map":
-				toggle_map_requested.emit()
-			else:
-				pause_requested.emit()
+			match action_name:
+				&"map":
+					toggle_map_requested.emit()
+				&"pause":
+					pause_requested.emit()
+				_:
+					journal_requested.emit()
 		return
 	if pressed and not is_held(action_name):
 		_latched[action_name] = true
@@ -192,6 +202,8 @@ static func _register_actions() -> void:
 	_bind(&"ic_reel", [KEY_R], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind(&"ic_rappel", [KEY_C], [JOY_BUTTON_B])
 	_bind(&"ic_map", [KEY_M, KEY_TAB], [JOY_BUTTON_Y])
+	_bind(&"ic_journal", [KEY_B, KEY_N], [JOY_BUTTON_BACK])
+	_bind(&"ic_sneak", [KEY_SHIFT], [])
 	_bind(&"ic_pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 
 

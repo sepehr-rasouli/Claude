@@ -34,6 +34,7 @@ func _run() -> void:
 	_save = root.get_node("SaveManager")
 	_save.set("save_path", TEST_SAVE)
 	_save.set("data", _save.call("_default_data"))
+	_save.call("set_setting", "peaceful", true)
 	await _load_world()
 	_test_contents()
 	_test_winding()
@@ -59,6 +60,7 @@ func _run() -> void:
 
 func _load_world() -> void:
 	_world = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_world.set("show_title", false)
 	root.add_child(_world)
 	var refs: Dictionary = _world.call("get_scene_refs")
 	_player = refs["player"]
@@ -237,7 +239,7 @@ func _test_wall_and_summit() -> void:
 	var base: float = _ground(16.0, -68.0)
 	var vertical: bool = false
 	var under: bool = false
-	for i: int in 420:
+	for i: int in 960:
 		await physics_frame
 		var height: float = _player.global_position.y - base
 		var up: Vector3 = _player.get("current_up")
@@ -261,7 +263,7 @@ func _test_hero_blades() -> void:
 		_place(foot.x + front.x * 7.0, foot.z + front.z * 7.0, Vector2(foot.x, foot.z))
 		_stick(Vector2.UP)
 		var top: float = 0.0
-		for i: int in 130:
+		for i: int in 260:
 			await physics_frame
 			if _state() == SURFACE:
 				top = maxf(top, _player.global_position.y - foot.y)
@@ -280,7 +282,7 @@ func _test_overhang_and_rappel() -> void:
 	_place(inside.x, inside.z, Vector2(foot.x, foot.z))
 	_stick(Vector2.UP)
 	var lowest_up: float = 1.0
-	for i: int in 150:
+	for i: int in 340:
 		await physics_frame
 		lowest_up = minf(lowest_up, (_player.get("current_up") as Vector3).y)
 		if lowest_up < -0.93:
@@ -295,9 +297,12 @@ func _test_overhang_and_rappel() -> void:
 	_press(&"rappel", false)
 	_check(_state() == RAPPEL, "hangs from a thread")
 	_stick(Vector2.DOWN)
-	await _frames(12)
+	await _frames(22)
 	_check(_player.global_position.y < hung_from - 3.0, "descends the thread")
-	await _frames(70)
+	for i: int in 200:
+		await physics_frame
+		if _state() == SURFACE:
+			break
 	_check(_state() == SURFACE and (_player.get("current_up") as Vector3).y > 0.5, "touches down from the thread")
 	_stick(Vector2.ZERO)
 
@@ -312,7 +317,7 @@ func _test_silk_walk() -> void:
 	_stick(Vector2.UP)
 	var walked: bool = false
 	var crossed: bool = false
-	for i: int in 160:
+	for i: int in 360:
 		await physics_frame
 		walked = walked or _state() == SILK_WALK
 		if walked and _state() == SURFACE and Vector2(_player.global_position.x - b.x, _player.global_position.z - b.z).length() < 4.0:
@@ -326,13 +331,13 @@ func _test_silk_walk() -> void:
 func _test_glide() -> void:
 	_router.call("clear_runtime_input")
 	_player.call("teleport", Vector3(0.0, _ground(0.0, 0.0) + 1.0, 0.0))
-	_player.global_position += Vector3.UP * 110.0
+	_player.global_position += Vector3.UP * 60.0
 	_player.call("_detach", 0.0)
 	_press(&"jump", true)
 	_router.call("consume_jump_pressed")
 	await _frames(50)
 	var speed: float = -_player.velocity.y
-	_check(_player.call("is_gliding") and absf(speed - 68.0) < 5.0, "glide holds near 68 (%.1f)" % speed)
+	_check(_player.call("is_gliding") and absf(speed - 30.0) < 4.0, "glide holds near 30 (%.1f)" % speed)
 	_press(&"jump", false)
 	for i: int in 200:
 		await physics_frame

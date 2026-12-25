@@ -331,8 +331,12 @@ func _connect_silk() -> void:
 	herbarium_map.set_silk_lines(silk.get_lines())
 
 
-func _place_player() -> void:
+func set_spawn_point() -> void:
 	player.spawn_point = Vector3(LandmarkData.SPAWN.x, sample_height(LandmarkData.SPAWN.x, LandmarkData.SPAWN.y) + 1.0, LandmarkData.SPAWN.y)
+
+
+func _place_player() -> void:
+	set_spawn_point()
 	player.current_fwd = Vector3(-sin(SPAWN_FACING), 0.0, -cos(SPAWN_FACING))
 	player.global_position = player.spawn_point + Vector3.UP * 2.0
 	camera.reset_view_behind_target()
@@ -352,6 +356,8 @@ func _physics_process(delta: float) -> void:
 	if _map_timer < MAP_REFRESH:
 		return
 	_map_timer = 0.0
+	if player.area_bounds.has_volume():
+		return
 	herbarium_map.update_player_marker(player.global_position, player.current_fwd)
 	# Height is a vantage point: climbing reveals more of the page.
 	var above: float = maxf(player.global_position.y - sample_height(player.global_position.x, player.global_position.z), 0.0)
@@ -417,10 +423,14 @@ func _on_quit() -> void:
 	get_tree().quit()
 
 
+func _is_menu_open() -> bool:
+	return herbarium_map.is_map_open() or settings_drawer.is_drawer_open()
+
+
 func _sync_pause_state() -> void:
 	if not is_inside_tree():
 		return
-	var paused: bool = herbarium_map.is_map_open() or settings_drawer.is_drawer_open()
+	var paused: bool = _is_menu_open()
 	if paused and not get_tree().paused:
 		input_router.clear_runtime_input()
 		hud.release_all()
@@ -470,11 +480,12 @@ func _apply_all_settings(settings: Dictionary) -> void:
 	input_router.apply_settings(float(settings.get("camera_sensitivity", 1.0)), bool(settings.get("invert_y", false)))
 	camera.apply_settings(calm, quality)
 	player.reduced_motion = calm
+	player.speed_scale = float(settings.get("walk_speed", 1.0))
 	if silk != null:
 		silk.apply_settings(calm)
 	for beacon: LandmarkBeacon in _beacons:
 		beacon.set_reduced_motion(calm)
-	ProceduralAudio.apply_volumes(float(settings.get("vol_master", 1.0)), float(settings.get("vol_ambience", 1.0)), float(settings.get("vol_sfx", 1.0)))
+	ProceduralAudio.apply_volumes(float(settings.get("vol_master", 1.0)), float(settings.get("vol_ambience", 1.0)), float(settings.get("vol_sfx", 1.0)), float(settings.get("vol_music", 1.0)))
 	var viewport: Viewport = get_viewport()
 	viewport.scaling_3d_scale = float(params["render_scale"])
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][int(params["msaa"])]

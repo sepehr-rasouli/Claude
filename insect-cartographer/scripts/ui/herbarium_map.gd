@@ -20,6 +20,7 @@ var _max: Vector2 = Vector2(140.0, 140.0)
 var _contours: Array[PackedVector2Array] = []
 var _beacons: Array[LandmarkBeacon] = []
 var _lines: Array[SilkLine] = []
+var _marks: Array[Dictionary] = []
 var _fog: PackedByteArray = PackedByteArray()
 var _fog_image: Image
 var _fog_texture: ImageTexture
@@ -147,6 +148,11 @@ func set_silk_lines(lines: Array[SilkLine]) -> void:
 	_lines = lines
 
 
+## People and other pins: {"pos": Vector2, "color": Color, "text": String}.
+func set_marks(marks: Array[Dictionary]) -> void:
+	_marks = marks
+
+
 func record_explored(pos: Vector3, radius: float) -> void:
 	var size: Vector2 = _max - _min
 	var cell: Vector2 = size / float(FOG_RES)
@@ -168,6 +174,10 @@ func is_explored(pos: Vector2) -> bool:
 
 
 ## Explored cells packed one bit each, as base64.
+func get_explored_share() -> float:
+	return float(_fog.count(1)) / float(_fog.size())
+
+
 func export_explored() -> String:
 	var bits: PackedByteArray = PackedByteArray()
 	bits.resize(_fog.size() / 8)
@@ -344,9 +354,20 @@ func _draw_page() -> void:
 		elif is_explored(entry["pos"]):
 			_page.draw_arc(at, 13.0, 0.0, TAU, 24, Color(UiKit.RUST, 0.8), 2.0, true)
 			_page.draw_string(UiKit.serif(), at + Vector2(-5.0, 7.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UiKit.RUST)
+	for mark: Dictionary in _marks:
+		_draw_mark(mark)
 	_draw_player()
 	_draw_compass(Vector2(_page.size.x - 40.0, 44.0))
 	_page.draw_rect(Rect2(Vector2.ZERO, _page.size), UiKit.INK_SOFT, false, 2.0)
+
+
+func _draw_mark(mark: Dictionary) -> void:
+	var at: Vector2 = _to_page(mark["pos"])
+	var tint: Color = mark["color"]
+	_page.draw_circle(at, 7.0, UiKit.CREAM)
+	_page.draw_circle(at, 5.0, tint)
+	if not str(mark["text"]).is_empty():
+		_page.draw_string(UiKit.serif(), at + Vector2(9.0, 5.0), mark["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.INK)
 
 
 func _draw_player() -> void:

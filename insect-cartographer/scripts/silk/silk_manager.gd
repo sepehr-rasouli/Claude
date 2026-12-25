@@ -13,7 +13,7 @@ signal anchor_feedback(message: String)
 const MAX_LINES: int = GameConfig.MAX_SILK_LINES
 const MIN_SPAN_LENGTH: float = GameConfig.MIN_SILK_SPAN
 const MAX_SPAN_LENGTH: float = GameConfig.MAX_SILK_SPAN
-const AIM_RAY_LENGTH: float = 120.0
+const AIM_RAY_LENGTH: float = 165.0
 const ANCHOR_NORMAL_OFFSET: float = 0.45
 const RIBBON_HALF_WIDTH: float = 0.20
 ## The reticle sits above centre so the beetle never blocks the aim.
@@ -21,6 +21,7 @@ const AIM_SCREEN: Vector2 = Vector2(0.5, 0.36)
 const SWAY_UPDATE_DISTANCE: float = 170.0
 
 var spool: float = GameConfig.MAX_SPOOL
+var max_spool: float = GameConfig.MAX_SPOOL
 
 var _lines: Array[SilkLine] = []
 var _pending: bool = false
@@ -82,13 +83,18 @@ func get_lines() -> Array[SilkLine]:
 	return _lines
 
 
+## Length the pending line would have with the current aim, or 0.
+func get_preview_span() -> float:
+	return _preview.span_length if _pending and _preview.visible else 0.0
+
+
 static func span_cost(span: float) -> float:
 	return GameConfig.SPOOL_BASE_COST + GameConfig.SPOOL_PER_MM * span
 
 
 func set_spool(amount: float) -> void:
-	spool = clampf(amount, 0.0, GameConfig.MAX_SPOOL)
-	spool_changed.emit(spool, GameConfig.MAX_SPOOL)
+	spool = clampf(amount, 0.0, max_spool)
+	spool_changed.emit(spool, max_spool)
 
 
 func refill_spool(amount: float) -> void:

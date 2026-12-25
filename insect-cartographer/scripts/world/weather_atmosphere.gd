@@ -4,7 +4,11 @@ extends Node3D
 
 signal mood_changed(mood_id: int)
 
-enum Mood { MORNING_DEW, GOLDEN_NOON, AMBER_DUSK, PASSING_MIST }
+enum Mood { MORNING_DEW, GOLDEN_NOON, AMBER_DUSK, PASSING_MIST, FIREFLY_NIGHT }
+
+## The order of a day: morning, noon, a shower, dusk, night.
+const DAY_ORDER: Array[int] = [Mood.MORNING_DEW, Mood.GOLDEN_NOON, Mood.PASSING_MIST, Mood.AMBER_DUSK, Mood.FIREFLY_NIGHT]
+const MOOD_NAMES: Array[String] = ["Morning dew", "Golden noon", "Amber dusk", "Passing shower", "Firefly night"]
 
 const MAX_MOTES: int = 180
 const MAX_DRIZZLE: int = 200
@@ -25,6 +29,9 @@ const PRESETS: Dictionary = {
 	Mood.PASSING_MIST: {"sun": Color(0.84, 0.88, 0.90), "sun_energy": 0.70, "ambient": Color(0.70, 0.77, 0.80), "ambient_energy": 0.85,
 		"top": Color(0.62, 0.70, 0.74), "horizon": Color(0.82, 0.86, 0.84), "hedge": Color(0.52, 0.60, 0.52), "haze": 0.75,
 		"fog": Color(0.78, 0.83, 0.82), "fog_density": 0.0060, "motes": 0.1, "rain": 1.0, "wind": 1.35, "wet": 1.0},
+	Mood.FIREFLY_NIGHT: {"sun": Color(0.56, 0.68, 1.0), "sun_energy": 0.85, "ambient": Color(0.34, 0.43, 0.66), "ambient_energy": 0.80,
+		"top": Color(0.05, 0.08, 0.20), "horizon": Color(0.17, 0.24, 0.42), "hedge": Color(0.05, 0.09, 0.12), "haze": 0.25,
+		"fog": Color(0.13, 0.20, 0.34), "fog_density": 0.0030, "motes": 0.35, "rain": 0.0, "wind": 0.45, "wet": 0.2},
 }
 
 var _sun: DirectionalLight3D
@@ -87,6 +94,15 @@ func set_mood(mood_id: int, instant: bool = false) -> void:
 	mood_changed.emit(_mood)
 
 
+func advance_mood(instant: bool = false) -> void:
+	set_mood(DAY_ORDER[(DAY_ORDER.find(_mood) + 1) % DAY_ORDER.size()], instant)
+
+
+## 0 by day, 1 at night, blended through dusk.
+func get_darkness() -> float:
+	return clampf(1.0 - (float(_now.get("sun_energy", 1.5)) - 0.7) / 0.9, 0.0, 1.0) * (1.0 - get_rain_intensity())
+
+
 func set_auto_cycle(enabled: bool, cycle_seconds: float = 80.0) -> void:
 	_auto = enabled
 	_cycle_seconds = maxf(cycle_seconds, BLEND_SECONDS + 1.0)
@@ -115,7 +131,7 @@ func _process(delta: float) -> void:
 	_time = fposmod(_time + delta, 3600.0)
 	_mood_time += delta
 	if _auto and _mood_time > _cycle_seconds:
-		set_mood((_mood + 1) % Mood.size())
+		advance_mood()
 	if _blend < 1.0:
 		_blend = minf(_blend + delta / BLEND_SECONDS, 1.0)
 		var u: float = smoothstep(0.0, 1.0, _blend)

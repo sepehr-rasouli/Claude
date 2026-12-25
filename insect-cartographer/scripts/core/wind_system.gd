@@ -12,6 +12,11 @@ var current_muffle: float = 0.0
 var _player_pos: Vector3 = Vector3(0.0, -1000.0, 0.0)
 
 
+func _ready() -> void:
+	# Menus pause the game, not the breeze behind them.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _process(delta: float) -> void:
 	# Wrapped at a common period of every sine below, so the loop is seamless
 	# and float precision stays safe on mobile GPUs during long sessions.

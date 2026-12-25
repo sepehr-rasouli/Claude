@@ -38,6 +38,8 @@ static func theme() -> Theme:
 		out.set_stylebox(&"hover", type, _box(PAPER_DARK.lightened(0.25), 10, 1, INK_SOFT))
 		out.set_stylebox(&"pressed", type, _box(BRASS.lightened(0.3), 10, 1, INK))
 		out.set_stylebox(&"focus", type, _box(Color(0, 0, 0, 0), 10, 3, BRASS))
+		out.set_stylebox(&"disabled", type, _box(PAPER.lightened(0.35), 10, 1, Color(INK_SOFT, 0.4)))
+		out.set_color(&"font_disabled_color", type, INK_SOFT)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		out.set_stylebox(StringName(state), "CheckButton", _box(Color(0, 0, 0, 0), 10, 0, INK))
 	out.set_stylebox(&"focus", "CheckButton", _box(Color(0, 0, 0, 0), 10, 3, BRASS))

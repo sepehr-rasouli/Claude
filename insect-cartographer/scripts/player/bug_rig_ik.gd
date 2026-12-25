@@ -13,6 +13,7 @@ const MAX_CADENCE: float = 7.5
 var reduced_motion: bool = false
 ## On a strand the feet pinch in to grip it instead of resting apart.
 var on_line: bool = false
+var tucked: bool = false
 
 var _hips: PackedVector3Array = PackedVector3Array()
 var _rest_feet: PackedVector3Array = PackedVector3Array()
@@ -30,6 +31,7 @@ var _phase: float = 0.0
 var _gait: float = 0.0
 var _wing_open: float = 0.0
 var _time: float = 0.0
+var _tuck: float = 0.0
 var _last_half: int = 0
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _hit: PhysicsIntersectRayResult3D = PhysicsIntersectRayResult3D.new()
@@ -61,8 +63,9 @@ func update_rig(delta: float, speed: float, grounded: bool, gliding: bool, wetne
 	_time += delta
 	var target_gait: float = clampf(speed / 14.0, 0.0, 1.0) if grounded else 0.0
 	_gait = lerpf(_gait, target_gait, MathNoise.damp(16.0, delta))
-	_phase = fposmod(_phase + minf(speed * 0.34, MAX_CADENCE) * delta, 1.0)
+	_phase = fposmod(_phase + minf(speed * 0.30, MAX_CADENCE) * delta, 1.0)
 	_wing_open = lerpf(_wing_open, 1.0 if gliding else 0.0, MathNoise.damp(14.0, delta))
+	_tuck = lerpf(_tuck, 1.0 if tucked else 0.0, MathNoise.damp(12.0, delta))
 	_pose_body()
 	_pose_legs(delta, grounded)
 	if _shell_material is ShaderMaterial:
@@ -76,6 +79,7 @@ func update_rig(delta: float, speed: float, grounded: bool, gliding: bool, wetne
 func _pose_body() -> void:
 	var calm: float = 0.35 if reduced_motion else 1.0
 	_body.position.y = 0.05 + (sin(_phase * TAU * 2.0) * 0.06 * _gait + sin(_time * 2.1) * 0.025) * calm
+	_body.position.y -= 0.42 * _tuck
 	_body.rotation.z = sin(_phase * TAU) * 0.035 * _gait * calm
 	for i: int in _antennae.size():
 		var side: float = -1.0 if i == 0 else 1.0
@@ -109,6 +113,7 @@ func _pose_legs(delta: float, grounded: bool) -> void:
 			if not on_line and space.intersect_ray_into(_query, _hit):
 				goal.y = (xf.affine_inverse() * _hit.position).y
 			goal.y += lift
+			goal = goal.lerp(Vector3(goal.x * 0.42, -0.80, goal.z * 0.42), _tuck)
 		else:
 			goal = Vector3(goal.x * 0.72, -0.75 + sin(_time * 9.0 + float(i)) * 0.06, goal.z * 0.85 + 0.25)
 		_feet[i] = _feet[i].lerp(goal, follow)

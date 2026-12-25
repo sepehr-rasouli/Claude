@@ -370,7 +370,7 @@ func build_garden_giants(height_fn: Callable) -> Node3D:
 	var base: Vector3 = Vector3(430.0, float(height_fn.call(430.0, -250.0)), -250.0)
 	var can: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_lathe(can, PackedVector2Array([Vector2(108.0, -20.0), Vector2(112.0, 40.0), Vector2(104.0, 236.0), Vector2(96.0, 250.0), Vector2(0.0, 262.0)]), 32, tin.darkened(0.2), tin.lightened(0.1), base)
-	MeshUtils.add_tube(can, PackedVector3Array([base + Vector3(-90.0, 52.0, 6.0), base.lerp(spout, 0.55) + Vector3(0.0, 40.0, 0.0), spout]), PackedFloat32Array([26.0, 17.0, 12.0]), 14, tin.darkened(0.1), tin)
+	MeshUtils.add_tube(can, PackedVector3Array([base + Vector3(-90.0, 52.0, 6.0), base.lerp(spout, 0.55) + Vector3(0.0, 40.0, 0.0), spout + Vector3(16.0, -36.0, -1.0), spout + Vector3(0.0, -17.0, 0.0)]), PackedFloat32Array([26.0, 17.0, 11.0, 9.0]), 14, tin.darkened(0.1), tin)
 	var handle: PackedVector3Array = PackedVector3Array()
 	var grips: PackedFloat32Array = PackedFloat32Array()
 	for i: int in 11:

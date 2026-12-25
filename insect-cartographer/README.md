@@ -1,6 +1,12 @@
 # Insect Cartographer
 
-A macro-scale exploration game for Godot 4.8-stable. You are a beetle with a map roll, charting seven places on a lawn by climbing, gliding and stringing silk.
+A macro-scale exploration game for Godot 4.8-stable. You are a beetle with a map roll, charting a lawn by climbing, gliding and stringing silk.
+
+- **Story:** eight characters, eleven quests, and an ending on the Great Table, reached by a silk line strung from the watering can.
+- **Field guide:** 24 creatures, plants and lost things to sketch. Some appear only at night, at noon or in rain, and shy ones flee from fast walkers.
+- **Danger:** two jumping spiders, a finch, and rain drops as big as the beetle. Three hearts, healed by dew or the camp. Fainting costs nothing. Settings has a peaceful lawn without hunters.
+- **Tricks:** tuck in your legs to pass for a pebble, trip spiders with low silk, tune silk by its length, bounce on flowers, ride warm air and thistledown, lead larvae along your own footsteps.
+- **Progress:** ink buys six tools with three steps each. There are also 14 feats, three timed ring courses, and a leaf tent where you choose the hour.
 
 Open this folder in Godot 4.8 and press Play, or run `godot --path .`.
 
@@ -11,9 +17,11 @@ Open this folder in Godot 4.8 and press Play, or run `godot --path .`.
 | Jump, hold to glide | double chevron | Space | A |
 | Silk: tap to anchor, tap to string | silk button | F | R1 |
 | Reel the last line, or cancel an anchor | loop arrow | R | L1 |
-| Hang from a thread | down arrow, on walls and silk | C | B |
-| Chart a landmark (hold) | pen | E | X |
-| Map, pause | top right | M, Esc | Y, Start |
+| Hang from a thread, on walls and silk | down arrow | C | B |
+| Tuck in and hide, on the ground (hold) | shell | C | B |
+| Talk (tap), sketch or chart (hold) | pen | E | X |
+| Creep past shy creatures | tilt the stick halfway | Shift | left stick, halfway |
+| Journal, map, pause | top right | B, M, Esc | Back, Y, Start |
 
 Thread is limited. Dew refills a quarter of the spool, and charting a landmark fills it.
 
@@ -25,15 +33,18 @@ insect-cartographer/
   scenes/        main.tscn  test_greybox.tscn
   shaders/       beetle_shell  dewdrop  enamel_brass  foliage_translucent  grass_blade
                  parchment_map  silk_strand  sky_meadow  terrain_ground  water_meniscus
-  scripts/core/    game_config  wind_system  save_manager  procedural_audio
-  scripts/data/    landmark_data  surface_meta
+  scripts/core/    game_config  wind_system  save_manager  procedural_audio  music_box
+  scripts/data/    landmark_data  surface_meta  guide_data  quest_data  upgrade_data  lawn_layout
   scripts/util/    math_noise  mesh_utils
   scripts/player/  input_router  bug_rig_ik  bug_controller  macro_camera
   scripts/silk/    silk_line  silk_manager
+  scripts/creatures/ creature_meshes  critter  npc  jumping_spider
+  scripts/game/    game_director  lawn_items  ring_trials  sky_hazards
   scripts/ui/      ui_kit  hud_overlay  herbarium_map  settings_drawer
-  scripts/world/   world_root  greybox_root  diorama_builder  landmark_beacon
+                   title_screen  dialogue_box  journal
+  scripts/world/   world_root  greybox_root  diorama_builder  sketchable  landmark_beacon
                    dewdrop_node  grass_field  props_builder  weather_atmosphere
-  tests/           smoke_test  checkpoint_b_test
+  tests/           smoke_test  checkpoint_b_test  game_test
 ```
 
 ## Verification
@@ -44,13 +55,14 @@ Godot 4.8-stable, Linux, 25 December 2026. Commands are in `CLAUDE.md`.
 |---|---|---|
 | Import | 0 | 0 error lines |
 | Greybox scene, 120 frames | 0 | 0 error lines |
-| Smoke test | 0 | 129 passed, 0 failed |
+| Smoke test | 0 | 202 passed, 0 failed |
 | Main scene, 180 frames | 0 | 0 error lines |
 | Checkpoint B playthrough | 0 | 61 passed, 0 failed |
+| Game playthrough: story, dangers, shop, ending, reload | 0 | 129 passed, 0 failed |
 | Mobile (Vulkan) and Compatibility (OpenGL) renderers | 0 | 0 shader errors, on a software GPU |
 | Android debug export | 0 | signed arm64 APK, no permissions requested |
 
-Version 0.1.0 started on a POCO X7 Pro and then closed within seconds, matching a Godot 4.8 audio bug that 0.1.1 works around. Frame rate and heat on phones are still unmeasured.
+Version 0.1.0 started on a POCO X7 Pro and then closed within seconds, matching a Godot 4.8 audio bug that 0.1.1 works around. Version 0.1.1 runs there without closing. Version 0.2.0 has not run on a phone yet, and frame rate and heat are still unmeasured.
 Godot prints one shutdown warning about two leaked audio objects. It appears on quit and affects nothing in play.
 
 ## Android export
@@ -72,15 +84,19 @@ Everything here is in `scripts/core/game_config.gd` unless noted.
 
 | Area | Setting | Value | Effect |
 |---|---|---|---|
-| Physics | `PLAYER_WALK_SPEED` | 46 | about 11 body lengths a second |
+| Physics | `PLAYER_WALK_SPEED` | 21 | about 5 body lengths a second, times the walking speed setting (0.6 to 1.5) |
 | Physics | `JUMP_UP_IMPULSE`, `GRAVITY_ACCEL` | 76, 195 | jump height about 14.8 mm |
-| Physics | `GLIDE_FALL_CAP`, `TERMINAL_FALL_SPEED` | 68, 160 | lower the first for a floatier glide |
+| Physics | `GLIDE_FALL_CAP`, `TERMINAL_FALL_SPEED` | 30, 160 | lower the first for a floatier glide |
 | Physics | enamel `grip`, `slick` | 0.34, 0.30 | higher slick slides faster |
-| Wind | mood `wind` (`weather_atmosphere.gd`) | 0.6 to 1.35 | drives grass, silk, glide and thread swing |
+| Wind | mood `wind` (`weather_atmosphere.gd`) | 0.45 to 1.35 | drives grass, silk, glide and thread swing |
 | Wind | `sway_amount` (`grass_field.gd`) | 2.4 blades, 0.7 clover, 1.3 flowers | bend at the tip, in mm |
 | Silk | span | 14 to 150 | allowed line length in mm |
 | Silk | cost | 12 + 0.18 per mm | 40 mm costs 19.2 of 100, 75% back on reel |
 | Silk | `MAX_SILK_LINES` | 12 | the starter bridge is not counted |
+| Danger | `CROUCH_SECONDS`, `STALK_SPEED` (`jumping_spider.gd`) | 0.85, 16 | warning before a pounce, and chase speed |
+| Danger | `bird_wait`, `WARNING_SECONDS` (`sky_hazards.gd`) | 80 to 130 s, 4.5 s | how often the finch comes, and its warning |
+| Pace | `MOOD_SECONDS` (`diorama_builder.gd`) | 150 | seconds in each of the five hours of a day |
+| Pace | `COSTS` (`upgrade_data.gd`) | 30, 70, 130 | ink for each step of a tool |
 | Quality | blades: Low, Balanced, Lush | 750, 1800, 3200 | |
 | Quality | shadow map | 1024, 2048, 4096 | |
 | Quality | render scale | 0.75, 0.9, 1.0 | the first thing to lower on a slow phone |
