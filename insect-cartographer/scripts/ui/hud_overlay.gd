@@ -542,6 +542,9 @@ func _draw_prompt() -> void:
 		return
 	var size: Vector2 = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 	var at: Vector2 = Vector2((_canvas.size.x - size.x) * 0.5, _canvas.size.y - _margins.w - 34.0)
+	if touch:
+		# Stay clear of the thumb buttons.
+		at.x = minf(at.x, _canvas.size.x - _margins.z - 410.0 - size.x)
 	_canvas.draw_style_box(_chip(), Rect2(at + Vector2(-18.0, -27.0), Vector2(size.x + 36.0, 40.0)))
 	_canvas.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.INK)
 
