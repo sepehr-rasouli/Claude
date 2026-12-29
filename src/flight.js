@@ -24,7 +24,7 @@ export class Flight {
   constructor() {
     this.pos = new Vector3(); this.vel = new Vector3(0, 0, 30); this.prev = new Vector3();
     this.fwd = new Vector3(0, 0, 1); this.up = new Vector3(0, 1, 0); this.right = new Vector3(-1, 0, 0);
-    this.up2 = { turn: 0, lungs: 0, speed: 0, rush: 0 };
+    this.up2 = { turn: 0, lungs: 0, speed: 0, rush: 0, fast: 0 };
     this.mat = new Matrix4();
     this.reset(this.pos, 0);
   }
@@ -36,7 +36,7 @@ export class Flight {
     this.trick = null; this.trickAng = 0; this.rush = 0; this.stall = 0; this.boost = 0; this.alt = 20; this.flaps = 0;
     this.orient(UP);
   }
-  get vmax() { return 58 + this.up2.speed * 2.5 + (this.rush > 0 ? 14 : 0); }
+  get vmax() { return 58 + this.up2.fast * 1.5 + this.up2.speed * 2.5 + (this.rush > 0 ? 14 : 0); }
 
   flap() {
     if (this.flapCd > 0 || this.trick?.kind === 'loop') return false;
@@ -110,7 +110,7 @@ export class Flight {
     const over = V - this.vmax; if (over > 0) D += over * over * 0.5 + over * 2;
 
     // --- thrust: easy cruising paddle, flap strokes, boosts
-    const cruise = 31 + this.up2.speed * 0.8;
+    const cruise = 31 + this.up2.fast + this.up2.speed * 0.8;
     let T = 2.7 * clamp((cruise + 5 - V) / 6, 0, 1.6) * (1 - this.tuck);
     if (this.boost > 0) T += 15;
     if (this.rush > 0) T += 30;

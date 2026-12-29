@@ -1,6 +1,6 @@
 # Chicky Wings
 
-A pixel-art flight game for Android and the web. You are Pip, a small chicken with big plans, flying over ten lands and thirty levels.
+A pixel-art flight game for Android and the web. You are Pip, a small chicken with big plans, flying over twenty lands and sixty levels.
 
 **Play it:** install `dist/ChickyWings.apk` on an Android 7+ phone, or open `dist/index.html` in any modern browser. It works fully offline, with no ads, purchases or tracking.
 
@@ -18,12 +18,25 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 | Drumstick Volcano | embers | Hot Wings, Magma Virage, Out of the Frying Pan |
 | Neon Nugget City | batteries | Power Hour, Downtown Foxes, Midnight Express |
 | The Milky Whey | stars | Stardust Supper, Chicks in Space, The Crow King |
+| **Second journey** | | |
+| Cumulus Keep | cloud puffs | Silver Lining, Castle Circuit, Rooster Rivalry |
+| Acacia Plains | mangoes | Mango Run, Hide and Cheep, Stampede Stunts |
+| Bubble Reef | pearls | Pearl Dive, Current Affairs, Shipwreck Foxes |
+| Spooky Hollow | little ghosts | Trick or Tweet, Graveyard Shift, Count Eggula (boss) |
+| Toybox Town | bricks | Playtime, Nursery Rival, Foxes in the Box |
+| Dino Dell | fossils | Bone Collector, Eggstinction Event, Raptor Rapids |
+| Cogsworth Works | cogs | Loose Cogs, Steam Show, The Clockwork Cuckoo (boss) |
+| Jade Jungle | idols | Idol Wings, Temple Sprint, Toucan Take It |
+| Pixel Arcade | bytes | High Score, Fox Invaders, Speedrun |
+| Stormcrown Citadel | crown jewels | Crown Jewels, Eye of the Storm, The Storm Goose (boss) |
 
-- **Five mission types:** harvest, ring race, chick rescue, egg bombing with a live impact marker, and crow chase. Plus **Forever Flight**, an endless mode with a new course each day.
+- **Eight mission types:** harvest, ring race, chick rescue, egg bombing with a live impact marker, thief chase, air show (varied tricks score style), rooster duel, and boss fights where gates and trios crack the shield. Plus **Forever Flight**, an endless mode with a new course each day, and a **Daily twist**: a level you know with one rule changed.
 - **Trios:** treats come in three colours. Three of a colour in a row bursts and pulls in the rest nearby. Chain trios for more.
 - **Virages:** gates on bends are tilted to the exact bank a clean turn needs. Match the lean for a perfect virage.
 - **Risk pays:** near misses and low skimming score, refill your wings and charge the Cluck Rush.
-- **Always something next:** stars, ranks, missions, daily gifts, 30 hidden golden eggs, 12 chickens and 6 upgrade tracks.
+- **The air itself:** thermals lift and refill you, green boost rings throw you forward, and lightning warns before it strikes.
+- **Dress up:** 34 chickens with small talents, a hat rack that fits any chicken, 12 wing trails, and mystery eggs that never hatch a duplicate.
+- **Always something next:** stars, star chests, ranks, missions, 26 trophies, daily gifts, 60 hidden golden eggs, 8 upgrade tracks, and a ghost of your best run in every ring race.
 
 ## Controls
 
@@ -46,11 +59,11 @@ Tilt steering (Android), pull-down-to-climb, left-handed layout, flight assist a
 ```
 npm install
 npm run build        # bundles src/ into dist/index.html and the Android assets
-npm test             # the autopilot flies all 30 levels (needs Playwright and Chromium)
+npm test             # the autopilot flies all 60 levels (needs Playwright and Chromium)
 cd android && gradle assembleRelease   # needs JDK 17+ and Android SDK 35
 ```
 
-The release build is signed with the local debug key so it can be sideloaded. Before publishing to Google Play, set your own upload key in `android/app/build.gradle`.
+The release build is signed with the local debug key (`~/.android/debug.keystore`) so it can be sideloaded. Android only installs an update over an older copy when both were signed with the same key, so keep that file. Before publishing to Google Play, set your own upload key in `android/app/build.gradle`.
 
-Code: `world.js` terrain, course and collision; `game.js` rules and camera; `gfx.js` pixel renderer; `models.js` every model; `lands.js` lands and levels; `audio.js` synthesised music and sound; `ui.js` menus and HUD; `save.js` progress.
+Code: `world.js` terrain, course and collision; `game.js` rules and camera; `gfx.js` pixel renderer; `models.js` and `models2.js` every model; `lands.js` and `lands2.js` lands and levels; `audio.js` synthesised music and sound; `ui.js` menus and HUD; `save.js` progress.
 Uses [three.js](https://threejs.org) (MIT) and the Jersey 15 font (OFL).

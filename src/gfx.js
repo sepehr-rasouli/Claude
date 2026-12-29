@@ -181,20 +181,20 @@ export class Particles {
 export class Ribbon {
   constructor(n = 26) {
     this.n = n; this.pts = []; const g = this.g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 2), 1)); g.setAttribute('col', new THREE.BufferAttribute(new Uint8Array(n * 6), 3, true));
     const ix = []; for (let i = 0; i < n - 1; i++) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix);
-    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;uniform vec3 c;void main(){if(v<.03)discard;gl_FragColor=vec4(c,floor(v*5.)/5.);}' });
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'attribute float a;attribute vec3 col;varying float v;varying vec3 k;void main(){v=a;k=col;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;varying vec3 k;uniform vec3 c;void main(){if(v<.03)discard;gl_FragColor=vec4(c*k,floor(v*5.)/5.);}' });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false;
   }
   clear() { this.pts.length = 0; }
-  push(p, up, a) { this.pts.unshift([p.x, p.y, p.z, up.x * 0.13, up.y * 0.13, up.z * 0.13, a]); if (this.pts.length > this.n) this.pts.pop(); }
+  push(p, up, a, c = [255, 255, 255]) { this.pts.unshift([p.x, p.y, p.z, up.x * 0.13, up.y * 0.13, up.z * 0.13, a, c]); if (this.pts.length > this.n) this.pts.pop(); }
   update() {
-    const P = this.g.attributes.position.array, A = this.g.attributes.a.array, last = this.pts.length - 1;
+    const P = this.g.attributes.position.array, A = this.g.attributes.a.array, K = this.g.attributes.col.array, last = this.pts.length - 1;
     for (let i = 0; i < this.n; i++) {
       const q = this.pts[Math.min(i, last)]; if (!q) { A[i * 2] = A[i * 2 + 1] = 0; continue; }
-      P.set([q[0] + q[3], q[1] + q[4], q[2] + q[5], q[0] - q[3], q[1] - q[4], q[2] - q[5]], i * 6); A[i * 2] = A[i * 2 + 1] = i > last ? 0 : q[6] * (1 - i / this.n);
+      P.set([q[0] + q[3], q[1] + q[4], q[2] + q[5], q[0] - q[3], q[1] - q[4], q[2] - q[5]], i * 6); A[i * 2] = A[i * 2 + 1] = i > last ? 0 : q[6] * (1 - i / this.n); K.set(q[7], i * 6); K.set(q[7], i * 6 + 3);
     }
-    this.g.attributes.position.needsUpdate = this.g.attributes.a.needsUpdate = true;
+    this.g.attributes.position.needsUpdate = this.g.attributes.a.needsUpdate = this.g.attributes.col.needsUpdate = true;
   }
 }
 

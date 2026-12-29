@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boxGeo, modelMat } from './gfx.js';
 import { mixHex, TAU } from './util.js';
+import { HATS2, BACK, ITEMS2, POWER2, PROPS2, HAZ2 } from './models2.js';
 
 const mirror = b => [...b, ...b.map(q => { const c = [...q]; c[0] = -c[0]; if (c[8]) c[8] = [c[8][0], -c[8][1], -c[8][2]]; return c; })];
 
@@ -19,31 +20,65 @@ const HATS = {
   duck: [[0, 0.6, 0, 0.6, 0.12, 0.2, 0xffd11f]],
   flower: [[0.26, 0.5, 0.2, 0.34, 0.34, 0.1, 0xff8fbe], [0.26, 0.6, 0.24, 0.14, 0.14, 0.1, 0xffe14a, 0.6], [-0.05, 0.62, 0.1, 0.2, 0.12, 0.2, 0x5fbf4a]],
   chef: [[0, 0.6, 0, 0.6, 0.3, 0.6, 0xffffff], [0, 0.85, 0, 0.86, 0.36, 0.86, 0xfafafa]],
+  ...HATS2,
 };
 export const SKINS = [
   { id: 'classic', name: 'Pip', desc: 'Small wings. Big plans.', body: 0xfdfaf0, wing: 0xf1e8d2, tip: 0xd9c9a4, beak: 0xffa41c, comb: 0xe8303f, hat: 'none', price: 0 },
-  { id: 'aviator', name: 'Ace', desc: 'Has a scarf, therefore a pilot.', body: 0xd98a4a, wing: 0xb8662e, tip: 0x7a3f1c, beak: 0xffb52e, comb: 0xd92c38, hat: 'aviator', price: 400 },
-  { id: 'flower', name: 'Blossom', desc: 'Smells of spring and victory.', body: 0xffd9e6, wing: 0xffb8d0, tip: 0xf58fb4, beak: 0xffa41c, comb: 0xf0486f, hat: 'flower', price: 600 },
-  { id: 'pirate', name: 'Captain Cluck', desc: 'Arr-arr-a-doodle-doo.', body: 0x8c5a3c, wing: 0x6e4229, tip: 0x3d2318, beak: 0xffb52e, comb: 0xc92a33, hat: 'pirate', price: 900 },
-  { id: 'duck', name: 'Definitely A Chicken', desc: 'Stop asking questions.', body: 0xffdf3d, wing: 0xffd01f, tip: 0xf2b400, beak: 0xff8a1c, comb: 0xffdf3d, hat: 'duck', price: 1200 },
-  { id: 'chef', name: 'Chef Omelette', desc: 'It is complicated.', body: 0xf6efe2, wing: 0xe6dac4, tip: 0xc4b392, beak: 0xffa41c, comb: 0xe8303f, hat: 'chef', price: 1500 },
-  { id: 'ninja', name: 'Silent Silkie', desc: 'You heard nothing.', body: 0x3a3650, wing: 0x2d2940, tip: 0x1e1b2e, beak: 0xffc44a, comb: 0x8f2440, hat: 'ninja', price: 1900 },
-  { id: 'wizard', name: 'Merlaying', desc: 'A wizard is never eggless.', body: 0xcfc4ff, wing: 0xa995f0, tip: 0x7a62d6, beak: 0xffc44a, comb: 0xe85a9a, hat: 'wizard', price: 2400 },
-  { id: 'robot', name: 'B-4K-B0K', desc: 'Runs on corn and logic.', body: 0xc6cedb, wing: 0x98a2b5, tip: 0x5ed8ff, beak: 0xffb52e, comb: 0xff4a5e, hat: 'robot', price: 3000 },
-  { id: 'space', name: 'Buzz Eggdrin', desc: 'One small flap for chicken.', body: 0xf4f7ff, wing: 0xdfe6f5, tip: 0xff8a2b, beak: 0xffa41c, comb: 0xe8303f, hat: 'space', price: 3800 },
-  { id: 'phoenix', name: 'Phoenix', desc: 'Extra crispy.', body: 0xff7a1f, wing: 0xff4d1a, tip: 0xffd23b, beak: 0xffe07a, comb: 0xffc21f, hat: 'flame', price: 5000 },
-  { id: 'king', name: 'King Pip', desc: 'Awarded for all 30 levels.', body: 0xffe9a8, wing: 0xffd25e, tip: 0xe89a1f, beak: 0xff9a1c, comb: 0xd62246, hat: 'king', price: -1 },
+  { id: 'aviator', name: 'Ace', desc: 'Has a scarf, therefore a pilot.', body: 0xd98a4a, wing: 0xb8662e, tip: 0x7a3f1c, beak: 0xffb52e, comb: 0xd92c38, hat: 'aviator', perk: 'speed', price: 400 },
+  { id: 'flower', name: 'Blossom', desc: 'Smells of spring and victory.', body: 0xffd9e6, wing: 0xffb8d0, tip: 0xf58fb4, beak: 0xffa41c, comb: 0xf0486f, hat: 'flower', perk: 'magnet', price: 600 },
+  { id: 'pirate', name: 'Captain Cluck', desc: 'Arr-arr-a-doodle-doo.', body: 0x8c5a3c, wing: 0x6e4229, tip: 0x3d2318, beak: 0xffb52e, comb: 0xc92a33, hat: 'pirate', perk: 'coin', price: 900 },
+  { id: 'duck', name: 'Definitely A Chicken', desc: 'Stop asking questions.', body: 0xffdf3d, wing: 0xffd01f, tip: 0xf2b400, beak: 0xff8a1c, comb: 0xffdf3d, hat: 'duck', perk: 'xp', price: 1200 },
+  { id: 'chef', name: 'Chef Omelette', desc: 'It is complicated.', body: 0xf6efe2, wing: 0xe6dac4, tip: 0xc4b392, beak: 0xffa41c, comb: 0xe8303f, hat: 'chef', perk: 'trio', price: 1500 },
+  { id: 'ninja', name: 'Silent Silkie', desc: 'You heard nothing.', body: 0x3a3650, wing: 0x2d2940, tip: 0x1e1b2e, beak: 0xffc44a, comb: 0x8f2440, hat: 'ninja', perk: 'turn', price: 1900 },
+  { id: 'wizard', name: 'Merlaying', desc: 'A wizard is never eggless.', body: 0xcfc4ff, wing: 0xa995f0, tip: 0x7a62d6, beak: 0xffc44a, comb: 0xe85a9a, hat: 'wizard', perk: 'rush', price: 2400 },
+  { id: 'robot', name: 'B-4K-B0K', desc: 'Runs on corn and logic.', body: 0xc6cedb, wing: 0x98a2b5, tip: 0x5ed8ff, beak: 0xffb52e, comb: 0xff4a5e, hat: 'robot', perk: 'lungs', price: 3000 },
+  { id: 'space', name: 'Buzz Eggdrin', desc: 'One small flap for chicken.', body: 0xf4f7ff, wing: 0xdfe6f5, tip: 0xff8a2b, beak: 0xffa41c, comb: 0xe8303f, hat: 'space', perk: 'time', price: 3800 },
+  { id: 'phoenix', name: 'Phoenix', desc: 'Extra crispy.', body: 0xff7a1f, wing: 0xff4d1a, tip: 0xffd23b, beak: 0xffe07a, comb: 0xffc21f, hat: 'flame', perk: 'heart', price: 5000 },
+  { id: 'king', name: 'King Pip', desc: 'Awarded for all 30 levels.', body: 0xffe9a8, wing: 0xffd25e, tip: 0xe89a1f, beak: 0xff9a1c, comb: 0xd62246, hat: 'king', perk: 'coin', price: -1, how: 'Finish level 30' },
+  { id: 'bee', name: 'Bumble Cluck', desc: 'Makes honey. Refuses to explain.', body: 0xffd23b, wing: 0xe8f4ff, tip: 0xb8d8f0, beak: 0xff8a1c, comb: 0xffd23b, hat: 'bee', back: 'stripes', perk: 'magnet', price: 700 },
+  { id: 'penguin', name: 'Not A Penguin', desc: 'Penguins cannot fly. Proof.', body: 0x2f3550, wing: 0x262b44, tip: 0x1a1e32, beak: 0xffa41c, comb: 0x2f3550, hat: 'none', back: 'belly', perk: 'lungs', price: 800 },
+  { id: 'cowboy', name: 'Sheriff Drumstick', desc: 'This coop is big enough.', body: 0xe0b078, wing: 0xc08a50, tip: 0x8a5a2b, beak: 0xffa41c, comb: 0xd92c38, hat: 'cowboy', perk: 'coin', price: 1000 },
+  { id: 'panda', name: 'Pandacluck', desc: 'Eats, naps, soars.', body: 0xfafafa, wing: 0x2b2338, tip: 0x1d1526, beak: 0xffa41c, comb: 0xe8303f, hat: 'panda', perk: 'heart', price: 1300 },
+  { id: 'jack', name: "Jack O'Cluck", desc: 'Lit from within.', body: 0xf0812a, wing: 0xd86a1a, tip: 0x4a8a34, beak: 0xffe14a, comb: 0x4a8a34, hat: 'jack', perk: 'trio', price: 1400 },
+  { id: 'sleuth', name: 'Sherlock Combs', desc: 'The case was cracked.', body: 0xc8a888, wing: 0xa87848, tip: 0x6e4229, beak: 0xffb52e, comb: 0xc92a33, hat: 'sleuth', perk: 'xp', price: 1600 },
+  { id: 'viking', name: 'Eggbert the Red', desc: 'Raids fridges.', body: 0xe8743a, wing: 0xc85a28, tip: 0x8a3a1c, beak: 0xffc44a, comb: 0xffc44a, hat: 'viking', back: 'spikes', perk: 'shield', price: 1800 },
+  { id: 'mummy', name: 'Tutankhawing', desc: 'Well wrapped. Do not reheat.', body: 0xe8dcb8, wing: 0xd8cba6, tip: 0xb8a878, beak: 0xffa41c, comb: 0x2fa8a0, hat: 'mummy', back: 'wraps', perk: 'heart', price: 2000 },
+  { id: 'zombie', name: 'Zombie Nugget', desc: 'Back by popular demand.', body: 0x8fbf6a, wing: 0x74a254, tip: 0x4a7038, beak: 0xd8b04a, comb: 0x8a3a5a, hat: 'zombie', perk: 'shield', price: 2200 },
+  { id: 'dino', name: 'Tyrannochicken', desc: 'Technically correct.', body: 0x5fae5a, wing: 0x4a9a4a, tip: 0xff8a2b, beak: 0xffd23b, comb: 0xff8a2b, hat: 'dino', back: 'spikes', perk: 'speed', price: 2500 },
+  { id: 'disco', name: 'Disco Hen', desc: 'Stayin\' a flight risk.', body: 0xff8be0, wing: 0xffd23b, tip: 0x6fe8ff, beak: 0xffa41c, comb: 0xff3da6, hat: 'disco', back: 'star', perk: 'trio', price: 2700 },
+  { id: 'vampire', name: 'Count Cluckula', desc: 'Allergic to garlic butter.', body: 0xe6e0f0, wing: 0x4a2a4a, tip: 0x2b1b2e, beak: 0xd8a03a, comb: 0xb01f38, hat: 'vampire', back: 'darkcape', perk: 'turn', price: 3000 },
+  { id: 'hero', name: 'Captain Poultry', desc: 'Is it a bird? Yes.', body: 0x4f9df5, wing: 0x3f86e0, tip: 0xffd23b, beak: 0xffb52e, comb: 0xe8303f, hat: 'hero', back: 'cape', perk: 'rush', price: 3400 },
+  { id: 'samurai', name: 'Shogun Yolk', desc: 'Honour. Discipline. Corn.', body: 0xf4ecd8, wing: 0x6e1a30, tip: 0xffc629, beak: 0xffa41c, comb: 0x8f2440, hat: 'samurai', back: 'armor', perk: 'shield', price: 3800 },
+  { id: 'jet', name: 'Rocket Hen', desc: 'Wings are a backup system.', body: 0xf0f4ff, wing: 0xe8303f, tip: 0xb8c0cf, beak: 0xffb52e, comb: 0xe8303f, hat: 'goggles', back: 'jet', perk: 'speed', price: 4200 },
+  { id: 'frost', name: 'Frostfeather', desc: 'Keep frozen until flight.', body: 0xd6f2ff, wing: 0x9adcff, tip: 0x5ab4e8, beak: 0x7f9ff0, comb: 0x7fc8f0, hat: 'frost', glow: 0.25, perk: 'time', price: 4600 },
+  { id: 'unicorn', name: 'Unicluck', desc: 'Real. Ask anyone.', body: 0xfff4fb, wing: 0xffd0ec, tip: 0xb57bff, beak: 0xffc44a, comb: 0xff6fae, hat: 'unicorn', perk: 'xp', price: 5200 },
+  { id: 'neon', name: 'Neon Hen', desc: 'Loud. Even when silent.', body: 0x241a4a, wing: 0x2f2264, tip: 0x2de2ff, beak: 0xffe14a, comb: 0xff3da6, hat: 'neon', back: 'neon', perk: 'rush', price: 6000 },
+  { id: 'ghost', name: 'Boo Hen', desc: 'Passed over. Kept flying.', body: 0xe8fff4, wing: 0xc8f5e4, tip: 0x9fe8d0, beak: 0xb8e8d8, comb: 0xa8f0d8, hat: 'halo', glow: 0.8, perk: 'shield', price: -1, how: 'Earn 60 stars' },
+  { id: 'dragon', name: 'Dragon Roost', desc: 'Breathes mild salsa.', body: 0xd62f3a, wing: 0xb01f38, tip: 0xffb52e, beak: 0xffd23b, comb: 0xffb52e, hat: 'dragon', back: 'dspikes', perk: 'turn', price: -1, how: 'Earn 120 stars' },
+  { id: 'golden', name: 'The Golden Goose', desc: 'Still a chicken. Very shiny.', body: 0xffcf3a, wing: 0xffb81f, tip: 0xfff0a0, beak: 0xff9a1c, comb: 0xffe88a, hat: 'none', glow: 0.7, perk: 'coin', price: -1, how: 'Find 40 golden eggs' },
+  { id: 'emperor', name: 'Emperor Pip', desc: 'Two journeys. One small chicken.', body: 0xfff6e0, wing: 0xb57bff, tip: 0x7a2fd0, beak: 0xffa41c, comb: 0xffc629, hat: 'emperor', back: 'royal', perk: 'heart', price: -1, how: 'Finish level 60' },
 ];
+/** Hats that can go on any chicken. A chicken's own hat joins the rack when you own the chicken. */
+export const HATLIST = [['party', 'Party hat', 200], ['shades', 'Cool shades', 250], ['bunny', 'Bunny ears', 300], ['propeller', 'Propeller cap', 350], ['grad', 'Scholar cap', 400], ['frog', 'Frog hat', 450], ['santa', 'Winter hat', 500], ['phones', 'Headphones', 600], ['top', 'Top hat', 700], ['sombrero', 'Sombrero', 800], ['cake', 'Birthday cake', 900], ['halo', 'Halo', 1200]].map(([id, name, price]) => ({ id, name, price }));
+/** Wing trails: ribbon colours cycle along c; p is the particle colours shed in flight. */
+export const TRAILS = [
+  { id: 'white', name: 'Vapour', price: 0, c: [0xffffff], p: null }, { id: 'feather', name: 'Loose feathers', price: 250, c: [0xfff6e0], p: [0xffffff, 0xf0e4c8], g: 2, s: 0.7 }, { id: 'petal', name: 'Petals', price: 400, c: [0xffb0d0], p: [0xff8fc0, 0xffd3e4], g: 2, s: 0.6 },
+  { id: 'bubble', name: 'Bubbles', price: 550, c: [0xa8f0ff], p: [0xc8f8ff, 0x7fe0ff], g: -4, s: 0.7 }, { id: 'snow', name: 'Snowfall', price: 700, c: [0xd6f2ff], p: [0xffffff, 0xbfeaff], g: 4, s: 0.5 }, { id: 'heart', name: 'Hearts', price: 900, c: [0xff6f91], p: [0xff4563, 0xffa0b8], g: -2, s: 0.8 },
+  { id: 'fire', name: 'Hot tail', price: 1200, c: [0xff6a1f, 0xffc83d], p: [0xff5a1f, 0xffc83d, 0xff3d13], g: -3, s: 0.9 }, { id: 'toxic', name: 'Slime', price: 1500, c: [0x9ff56a], p: [0x7be36a, 0xc8ff9a], g: 8, s: 0.7 }, { id: 'neon', name: 'Light cycle', price: 2000, c: [0x2de2ff, 0xff3da6], p: null, w: 1 },
+  { id: 'gold', name: 'Gold dust', price: 2600, c: [0xffd23b], p: [0xffd23b, 0xfff0a0, 0xffffff], g: 3, s: 0.6 }, { id: 'rainbow', name: 'Rainbow', price: 3500, c: [0xff4a5e, 0xffa24a, 0xffe14a, 0x7be36a, 0x4fd8ff, 0xb57bff], p: null, w: 1 }, { id: 'galaxy', name: 'Galaxy', price: 4500, c: [0xb57bff, 0x6fe8ff, 0xff8be0], p: [0xffffff, 0xb57bff, 0x6fe8ff], g: 0, s: 0.6, w: 1 },
+];
+export const PERKS = { speed: 'Flies faster', magnet: 'Longer treat pull', coin: '+15% coins', xp: '+20% rank points', trio: 'Trios score +30%', turn: 'Rolls quicker', rush: 'Longer Cluck Rush', lungs: 'More flaps', time: '+8 seconds', heart: '+1 heart', shield: 'Starts with a shield' };
 
-export function makeChicken(skin, scale = 1) {
-  const s = skin, g = new THREE.Group(), mat = modelMat({ px: 6 });
-  const add = (boxes, x, y, z, parent = g) => { const m = new THREE.Mesh(boxGeo(boxes), mat); m.position.set(x, y, z); m.frustumCulled = false; parent.add(m); return m; };
+export function makeChicken(skin, scale = 1, s0 = {}) {
+  const s = skin, g = new THREE.Group(), mat = modelMat({ px: 6, mat: s0.ghost ? { transparent: true } : null });
+  const plume = new Set([s.body, s.wing, s.tip]), lit = b => (s.glow && plume.has(b[6]) && !b[7] ? [...b.slice(0, 7), s.glow, b[8]] : b);
+  const add = (boxes, x, y, z, parent = g) => { const m = new THREE.Mesh(boxGeo(boxes.map(lit)), mat); m.position.set(x, y, z); m.frustumCulled = false; parent.add(m); return m; };
   const sh = mixHex(s.body, 0x6a4a5a, 0.16);
-  const body = add([[0, -0.5, 0, 1.0, 0.92, 1.35, s.body], [0, -0.42, 0.55, 0.86, 0.8, 0.45, s.body], [0, -0.6, -0.05, 0.8, 0.16, 1.0, sh], [0, -0.2, -0.68, 0.78, 0.6, 0.3, s.body]], 0, 0, 0);
+  const body = add([[0, -0.5, 0, 1.0, 0.92, 1.35, s.body], [0, -0.42, 0.55, 0.86, 0.8, 0.45, s.body], [0, -0.6, -0.05, 0.8, 0.16, 1.0, sh], [0, -0.2, -0.68, 0.78, 0.6, 0.3, s.body], ...(BACK[s.back] || [])], 0, 0, 0);
   const tail = add([[0, 0, -0.1, 0.6, 0.5, 0.4, s.wing], [0, 0.22, -0.34, 0.44, 0.52, 0.34, s.tip], [0.2, 0.1, -0.36, 0.16, 0.4, 0.3, s.wing], [-0.2, 0.1, -0.36, 0.16, 0.4, 0.3, s.wing]], 0, 0.12, -0.7);
   const neck = new THREE.Group(); neck.position.set(0, 0.34, 0.62); g.add(neck);
   const eye = mirror([[0.33, 0.28, 0.12, 0.06, 0.26, 0.24, 0xffffff], [0.355, 0.3, 0.17, 0.05, 0.17, 0.14, 0x1d1526], [0.375, 0.38, 0.19, 0.03, 0.07, 0.06, 0xffffff, 1], [0.335, 0.12, 0.16, 0.04, 0.1, 0.14, 0xff9d9d]]);
-  const comb = s.hat === 'none' ? [[0, 0.64, 0.16, 0.14, 0.2, 0.18, s.comb], [0, 0.64, -0.04, 0.14, 0.3, 0.2, s.comb], [0, 0.6, -0.24, 0.14, 0.22, 0.18, s.comb]] : [];
+  const comb = ['none', 'halo', 'shades', 'bunny', 'phones'].includes(s.hat) ? [[0, 0.64, 0.16, 0.14, 0.2, 0.18, s.comb], [0, 0.64, -0.04, 0.14, 0.3, 0.2, s.comb], [0, 0.6, -0.24, 0.14, 0.22, 0.18, s.comb]] : [];
   add([[0, -0.16, -0.05, 0.6, 0.4, 0.56, s.body], [0, 0.06, 0, 0.66, 0.6, 0.64, s.body], ...eye, ...comb, [0, 0.16, 0.42, 0.26, 0.14, 0.3, s.beak], [0, 0.07, 0.38, 0.2, 0.1, 0.2, mixHex(s.beak, 0x803000, 0.25)], [0.07, -0.1, 0.34, 0.1, 0.2, 0.1, s.comb], [-0.07, -0.1, 0.34, 0.1, 0.2, 0.1, s.comb], ...HATS[s.hat]], 0, 0, 0, neck);
   const wings = [1, -1].map(k => {
     const root = new THREE.Group(); root.position.set(0.48 * k, 0.2, 0.12); g.add(root);
@@ -89,6 +124,7 @@ export const ITEMS = {
   ember: [[0, -0.8, 0, 0.5, 0.4, 0.5, D, 0.8], [0, -0.5, 0, 1.0, 0.7, 1.0, W, 0.8], [0, 0.15, 0, 0.6, 0.5, 0.6, L, 0.9], [0, 0.6, 0, 0.26, 0.3, 0.26, 0xfff3b0, 1]],
   battery: [[0, -0.8, 0, 0.8, 1.4, 0.8, 0x22253f], [0, -0.55, 0, 0.86, 0.35, 0.86, W, 1], [0, 0.0, 0, 0.86, 0.35, 0.86, W, 1], [0, 0.6, 0, 0.36, 0.24, 0.36, 0xd5dcee]],
   star: [[0, -0.35, 0, 0.8, 0.8, 0.4, W, 0.8], [0, 0.35, 0, 0.36, 0.55, 0.36, L, 0.8], [0.62, -0.05, 0, 0.5, 0.34, 0.36, L, 0.8], [-0.62, -0.05, 0, 0.5, 0.34, 0.36, L, 0.8], [0.36, -0.8, 0, 0.32, 0.55, 0.36, L, 0.8], [-0.36, -0.8, 0, 0.32, 0.55, 0.36, L, 0.8]],
+  ...ITEMS2,
 };
 export const POWER = {
   magnet: [[0, -0.1, 0, 1.4, 0.5, 0.5, 0xe8303f, 0.4], [0.5, -0.9, 0, 0.4, 0.9, 0.5, 0xe8303f, 0.4], [-0.5, -0.9, 0, 0.4, 0.9, 0.5, 0xe8303f, 0.4], [0.5, -1.1, 0, 0.42, 0.3, 0.52, 0xf4f7ff, 0.6], [-0.5, -1.1, 0, 0.42, 0.3, 0.52, 0xf4f7ff, 0.6]],
@@ -96,6 +132,7 @@ export const POWER = {
   clock: [[0, -0.8, 0, 1.6, 1.6, 0.4, 0xffc629, 0.4], [0, -0.6, 0.1, 1.2, 1.2, 0.34, 0xfffbe8, 0.6], [0, 0, 0.2, 0.16, 0.5, 0.3, 0x2b1b2e], [0.2, -0.08, 0.2, 0.44, 0.16, 0.3, 0x2b1b2e], [0, 0.8, 0, 0.4, 0.2, 0.3, 0xffc629]],
   chili: [[0, -0.3, 0, 0.5, 0.7, 0.5, 0xff3d1f, 0.8], [0.12, -0.8, 0, 0.4, 0.6, 0.4, 0xff5a1f, 0.8], [0.35, -1.1, 0, 0.3, 0.4, 0.3, 0xffa01f, 0.9], [0, 0.4, 0, 0.36, 0.2, 0.36, 0x4fae3a], [0, 0.55, 0, 0.12, 0.4, 0.12, 0x4fae3a]],
   heart: [[0.34, -0.1, 0, 0.6, 0.6, 0.4, 0xff4563, 0.6], [-0.34, -0.1, 0, 0.6, 0.6, 0.4, 0xff4563, 0.6], [0, -0.45, 0, 1.1, 0.5, 0.4, 0xff4563, 0.6], [0, -0.8, 0, 0.5, 0.4, 0.4, 0xff4563, 0.6]],
+  ...POWER2,
 };
 export const goldenEgg = [[0, -0.9, 0, 1.0, 0.4, 1.0, 0xf2a81d, 0.7], [0, -0.55, 0, 1.4, 1.0, 1.4, 0xffc629, 0.7], [0, 0.4, 0, 1.0, 0.45, 1.0, 0xffdc5e, 0.8], [0, 0.8, 0, 0.5, 0.25, 0.5, 0xfff0a0, 0.9], [0.3, 0.1, 0.72, 0.3, 0.3, 0.06, 0xffffff, 1]];
 export const whiteEgg = [[0, -0.4, 0, 0.5, 0.2, 0.5, 0xe9dfc8], [0, -0.22, 0, 0.7, 0.5, 0.7, 0xfffaf0, 0.3], [0, 0.26, 0, 0.45, 0.2, 0.45, 0xffffff, 0.3]];
@@ -158,6 +195,7 @@ export const PROPS = {
   asteroid: [[0, 0, 0, 9, 7, 8, 0x7a6a96], [3, 1.4, 2, 6, 5, 6, 0x6a5a86], [-3.4, 1, -1, 5, 4, 5, 0x8a7aa8], [0, 7, 1, 3, 0.4, 3, 0x54466e]], planet: [[0, 0, 0, 16, 16, 16, 0xf0a050, 0.2], [0, -2, 0, 11, 20, 11, 0xe89040, 0.2], [0, 2, 0, 20, 12, 11, 0xffb868, 0.2], [0, 2, 0, 11, 12, 20, 0xffb868, 0.2], [0, 7.4, 0, 38, 0.8, 38, 0xffe0a0, 0.5, [0.35, 0, 0.2]]], starcrys: [[0, -3, 0, 3.4, 14, 3.4, 0x6fe8ff, 0.7], [2.6, -3, 1, 2, 9, 2, 0xc58bff, 0.7], [-2, -3, 1.4, 1.8, 7, 1.8, 0xff8be0, 0.7]], dome: [[0, -2, 0, 14, 7, 14, 0xdfe6f5], [0, 5, 0, 10, 4, 10, 0x7fe0ff, 0.5], [0, 9, 0, 6, 2, 6, 0x7fe0ff, 0.5], [0, 11, 0, 0.6, 7, 0.6, 0x9aa2b2]],
   portal: [[-17, -4, 0, 5, 20, 5, 0x5a4a86], [17, -4, 0, 5, 20, 5, 0x5a4a86], [0, 16, 0, 40, 4, 5, 0x5a4a86], [0, -8, 0, 40, 4, 5, 0x5a4a86], [-14.2, -4, 0, 0.6, 20, 3, 0x6fe8ff, 1], [14.2, -4, 0, 0.6, 20, 3, 0xff8be0, 1], [0, 15.4, 0, 28, 0.6, 3, 0xffd84a, 1]],
   cloud: [[0, 0, 0, 34, 8, 20, 0xffffff, 0.5001], [8, 5, 2, 20, 8, 14, 0xffffff, 0.5001], [-12, 2, 4, 18, 6, 14, 0xffffff, 0.5001]],
+  ...PROPS2,
 };
 PROPS.cloud.forEach(b => (b[7] = 0.35));
 
@@ -173,4 +211,5 @@ export const HAZ = {
   fireball: [[0, -1.4, 0, 2.8, 2.8, 2.8, 0xff6a1f, 1], [0, -0.9, 0, 1.8, 3.8, 1.8, 0xffc83d, 1], [0, -2.8, 0, 1.4, 1.4, 1.4, 0xff3d13, 1]],
   drone: [[0, -0.6, 0, 2, 1, 2, 0x3a3f66], [0, -0.3, 1.05, 0.9, 0.5, 0.2, 0xff2d55, 1], ...mirror([[1.6, 0, 1.4, 1.8, 0.2, 1.8, 0x2de2ff, 0.8], [1.6, 0, -1.4, 1.8, 0.2, 1.8, 0x2de2ff, 0.8]])],
   meteor: [[0, -1.6, 0, 3.4, 3.2, 3.2, 0x6a5a86], [0.8, -1, 0.8, 2.6, 2.6, 2.6, 0x54466e], [0, -0.8, -2, 2, 2, 2, 0xff8be0, 1], [0, -0.4, -3.2, 1.2, 1.2, 1.2, 0x6fe8ff, 1]],
+  ...HAZ2,
 };

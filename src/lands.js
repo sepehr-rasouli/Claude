@@ -1,5 +1,6 @@
-// The ten lands: palettes, terrain shape, scenery, weather, hazard and music for each.
-import { smooth, clamp, lerp, hash2 } from './util.js';
+// The first ten lands (the next ten are in lands2.js): palettes, terrain shape, scenery, weather, hazard and music for each.
+import { smooth, lerp, hash2 } from './util.js';
+import { LANDS2, RAW2 } from './lands2.js';
 const sm = smooth;
 // ground(h, slope, n, r, x, z) returns the turf colour. r is per-cell random, n is broad noise.
 export const LANDS = [
@@ -63,9 +64,10 @@ export const LANDS = [
     ground: (h, s, n, r) => r > 0.95 ? 0xffd0ff : h > 44 ? 0xc8b4f0 : n > 0.5 ? 0x9a84d0 : 0x8a74c0,
     props: [['starcrys', 0.42, 3, 90], ['rock', 0.2, 3, 90], ['dome', 0.08, 4, 50]],
     arch: 'portal', float: 'asteroid', float2: 'planet', haz: ['meteor', 'orbit'], music: { root: 60, scale: [0, 2, 4, 6, 7, 9, 11], bpm: 118, prog: [0, 1, 4, 0], wave: 'square' } },
+  ...LANDS2,
 ];
 
-// kind: harvest | race | rescue | eggs | chase.  third: the challenge for star three.
+// kind: harvest | race | rescue | eggs | chase | stunt | duel | boss.  third: the challenge for star three.
 const T = (name, kind, third, n) => ({ name, kind, third, n });
 const RAW = [
   T('First Flutter', 'harvest', ['trio', 2]), T('Barnstormer', 'race', ['virage', 1]), T('Lost Chicks', 'rescue', ['clean']),
@@ -79,19 +81,29 @@ const RAW = [
   T('Power Hour', 'harvest', ['trio', 8]), T('Downtown Foxes', 'eggs', ['clean']), T('Midnight Express', 'race', ['virage', 6]),
   T('Stardust Supper', 'harvest', ['trio', 9]), T('Chicks in Space', 'rescue', ['clean']), T('The Crow King', 'chase', ['clean']),
 ];
-export const LEVELS = RAW.map((r, i) => {
-  const t = i / 29, kind = r.kind, closed = kind === 'chase';
-  const [p0, p1] = { harvest: [8, 0.9], race: [7, 0.33], rescue: [9, 0.4], eggs: [6, 0.9], chase: [8, 0.35] }[kind];
-  return { ...r, i, par: Math.round((p0 + p1 * i) * 2) * 500, land: Math.floor(i / 3), seed: 1009 + i * 97, closed, t,
-    len: closed ? 0 : Math.round(lerp(1350, 3000, t) + (kind === 'race' ? 150 : 0)), curvy: 0.3 + 0.7 * t, gateR: lerp(10.5, 7, t),
-    haz: i < 2 ? 0 : Math.round(lerp(2, 14, t)), goal: kind === 'harvest' ? Math.round(lerp(30, 105, t)) : kind === 'rescue' ? 4 + Math.round(t * 5) : kind === 'eggs' ? 4 + Math.round(t * 5) : kind === 'chase' ? 4 + Math.round(t * 5) : 0 };
+export const ACT = 30; // levels per journey
+export const LEVELS = [...RAW, ...RAW2].map((r, i) => {
+  // the second journey starts a little easier than the first one ended, then goes past it
+  const t = i < ACT ? i / 29 : lerp(0.5, 1.1, (i - ACT) / 29), e = t * 29, kind = r.kind, closed = kind === 'chase' || kind === 'boss' || kind === 'stunt';
+  const [p0, p1] = { harvest: [8, 0.9], race: [7, 0.33], rescue: [9, 0.4], eggs: [6, 0.9], chase: [8, 0.35], stunt: [12, 0.7], duel: [10, 0.6], boss: [14, 0.6] }[kind], n = 4 + Math.round(t * 5);
+  return { ...r, i, par: Math.round((p0 + p1 * e) * 2) * 500, land: Math.floor(i / 3), seed: 1009 + i * 97, closed, t,
+    len: closed ? 0 : Math.round(lerp(1350, 3000, t) + (kind === 'race' ? 150 : 0)), curvy: Math.min(1, 0.3 + 0.7 * t), gateR: lerp(10.5, 7, Math.min(1, t)),
+    haz: i < 2 ? 0 : Math.round(lerp(2, 14, t)), goal: { harvest: Math.round(lerp(30, 105, t)), rescue: n, eggs: n, chase: n, stunt: Math.round(lerp(20, 60, t)), boss: 3 + Math.round(t * 3) }[kind] || 0 };
 });
 export const KIND = {
-  harvest: { name: 'Harvest', goal: (l, L) => `Collect ${l.goal} ${L.itemName}, then land in the nest` },
-  race: { name: 'Ring race', goal: () => 'Fly the gates before time runs out' },
-  rescue: { name: 'Rescue', goal: l => `Find ${l.goal} lost chicks and bring them home` },
-  eggs: { name: 'Egg drop', goal: l => `Bomb ${l.goal} foxes with eggs, then land` },
-  chase: { name: 'Crow chase', goal: l => `Ram the thieving crow ${l.goal} times` },
-  endless: { name: 'Forever Flight', goal: () => 'Every gate buys time. How long can you last?' },
+  harvest: { name: 'Harvest', goal: (l, L) => `Collect ${l.goal} ${L.itemName}, then land in the nest`, tip: 'Grab the treats, then land in the nest' },
+  race: { name: 'Ring race', goal: () => 'Fly the gates before time runs out', tip: 'Hit every gate for more time' },
+  rescue: { name: 'Rescue', goal: l => `Find ${l.goal} lost chicks and bring them home`, tip: 'Follow the light beams to the chicks' },
+  eggs: { name: 'Egg drop', goal: l => `Bomb ${l.goal} foxes with eggs, then land`, tip: 'Drop eggs when the marker covers a fox' },
+  chase: { name: 'Thief chase', goal: l => `Ram the thief ${l.goal} times`, tip: 'Catch the thief and ram it' },
+  stunt: { name: 'Air show', goal: l => `Earn ${l.goal} style points with varied tricks, then land`, tip: 'Mix your tricks. Repeats earn no style' },
+  duel: { name: 'Rooster duel', goal: () => 'Reach the nest before your rival', tip: 'Beat the rooster to the nest. Bump him!' },
+  boss: { name: 'Boss', goal: l => `Crack the shield, then ram the boss. ${l.goal} hits to win`, tip: 'Gates and trios crack the shield' },
+  endless: { name: 'Forever Flight', goal: () => 'Every gate buys time. How long can you last?', tip: 'Each gate buys time' },
 };
-export const THIRD = { trio: n => `Match ${n} trios`, virage: n => `${n} perfect virage${n > 1 ? 's' : ''}`, clean: () => 'Finish without a crash', time: f => `Finish with ${Math.round(f * 100)}% time left`, near: n => `${n} near misses` };
+export const THIRD = { trio: n => `Match ${n} trios`, virage: n => `${n} perfect virage${n > 1 ? 's' : ''}`, clean: () => 'Finish without a crash', time: f => `Finish with ${Math.round(f * 100)}% time left`, near: n => `${n} near misses`, loops: n => `Fly ${n} loops`, lead: n => `Win by ${n} metres` };
+/** Rules for the daily twist: a level you know, with one thing changed. */
+export const TWISTS = [
+  { id: 'glass', name: 'Glass chicken', desc: 'One heart. Fly carefully.', hp: 1 }, { id: 'gale', name: 'Wild winds', desc: 'The wind has opinions today.', gust: 3 }, { id: 'swarm', name: 'Rush hour', desc: 'Twice the hazards in the air.', haz: 2 },
+  { id: 'needle', name: 'Needle eye', desc: 'Every gate is a third smaller.', gate: 0.68 }, { id: 'hurry', name: 'Late for dinner', desc: 'A quarter less time.', time: 0.75 }, { id: 'night', name: 'Lights out', desc: 'The same land, after dark.', night: 1 }, { id: 'turbo', name: 'Too much coffee', desc: 'You fly faster. All the time.', fast: 6 },
+];
