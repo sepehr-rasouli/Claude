@@ -99,6 +99,7 @@ export const KIND = {
   stunt: { name: 'Air show', goal: l => `Earn ${l.goal} style points with varied tricks, then land`, tip: 'Mix your tricks. Repeats earn no style' },
   duel: { name: 'Rooster duel', goal: () => 'Reach the nest before your rival', tip: 'Beat the rooster to the nest. Bump him!' },
   boss: { name: 'Boss', goal: l => `Crack the shield, then ram the boss. ${l.goal} hits to win`, tip: 'Gates and trios crack the shield' },
+  free: { name: 'Free flight', goal: () => 'No timer, no hazards. Just fly.', tip: 'No timer, no hazards. Pause to land' },
   endless: { name: 'Forever Flight', goal: () => 'Every gate buys time. How long can you last?', tip: 'Each gate buys time' },
 };
 export const THIRD = { trio: n => `Match ${n} trios`, virage: n => `${n} perfect virage${n > 1 ? 's' : ''}`, clean: () => 'Finish without a crash', time: f => `Finish with ${Math.round(f * 100)}% time left`, near: n => `${n} near misses`, loops: n => `Fly ${n} loops`, lead: n => `Win by ${n} metres` };

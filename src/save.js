@@ -1,6 +1,6 @@
 // Progress, economy, missions and daily gifts. Everything is earned by flying; nothing is sold.
 import { LEVELS, ACT, TWISTS } from './lands.js';
-import { SKINS, HATLIST, TRAILS } from './models.js';
+import { SKINS, HATLIST, TRAILS, BUDDIES, BUDXP } from './models.js';
 import { RNG } from './util.js';
 const KEY = 'chicky-wings-v1';
 export const UPS = [
@@ -30,7 +30,7 @@ const day = (o = 0) => { const d = new Date(Date.now() + o * 864e5); return `${d
 
 export class Save {
   constructor() {
-    const base = { coins: 0, xp: 0, lv: {}, up: {}, skins: ['classic'], skin: 'classic', gold: {}, set: { music: 0.7, sfx: 0.9, haptic: true, tilt: false, invert: false, assist: true, lines: 300, lefty: false }, daily: { last: '', streak: 0 }, mis: [], stats: {}, hats: [], hat: 'own', trails: ['white'], trail: 'white', troph: {}, chest: 0, ghost: {}, twist: '', best: 0, tut: 0, mseed: 1 };
+    const base = { coins: 0, xp: 0, lv: {}, up: {}, skins: ['classic'], skin: 'classic', gold: {}, set: { music: 0.7, sfx: 0.9, haptic: true, tilt: false, invert: false, assist: true, lines: 300, lefty: false, speed: 1 }, daily: { last: '', streak: 0 }, mis: [], stats: {}, hats: [], hat: 'own', trails: ['white'], trail: 'white', troph: {}, chest: 0, ghost: {}, twist: '', bud: 'peep', buds: {}, fail: {}, best: 0, tut: 0, mseed: 1 };
     let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage unavailable: play on without it */ }
     this.d = { ...base, ...d, set: { ...base.set, ...d.set }, daily: { ...base.daily, ...d.daily } }; for (const u of UPS) this.d.up[u.id] ??= 0; this.fill(); this.award();
   }
@@ -61,6 +61,16 @@ export class Save {
   openChest() { if (!this.chestReady) return 0; const n = CHESTS[this.d.chest][1]; this.d.chest++; this.d.coins += n; this.write(); return n; }
   /** Chickens that are earned, never bought. */
   award() { const d = this.d, out = [], done = n => LEVELS.slice(0, n).every(l => d.lv[l.i]?.st[0]), ok = { king: done(ACT), emperor: done(LEVELS.length), ghost: this.stars >= 60, dragon: this.stars >= 120, golden: Object.keys(d.gold).length >= 40 }; for (const k in ok) if (ok[k] && !d.skins.includes(k)) { d.skins.push(k); out.push(SKINS.find(s => s.id === k).name); } return out; }
+  // --- buddies: golden eggs hatch them, flights raise them
+  hasBud(b) { return Object.keys(this.d.gold).length >= b.need; }
+  budLevel(id = this.d.bud) { const x = this.d.buds[id] || 0; return BUDXP.filter(n => x >= n).length; }
+  /** Two losses in a row on a level bring some quiet help. */
+  helps(D) { return !D.twist && D.i >= 0 && D.i < LEVELS.length && (this.d.fail[D.i] || 0) >= 2; }
+  /** The reward that is closest: shown after every flight. */
+  get nextUp() {
+    const d = this.d, g = Object.keys(d.gold).length, out = [], put = (k, n, t) => k < n && out.push([k / n, t]); const shop = SKINS.filter(s => s.price > 0 && !d.skins.includes(s.id)).sort((a, b) => a.price - b.price), s = shop.filter(q => q.price <= d.coins).at(-1); if (s) return `${s.name} is yours for ${s.price.toLocaleString('en')} coins in the coop`;
+    if (shop[0]) put(d.coins, shop[0].price, `${(shop[0].price - d.coins).toLocaleString('en')} more coins for ${shop[0].name}`); const c = CHESTS[d.chest], b = BUDDIES.find(q => !this.hasBud(q)); if (c) put(this.stars, c[0], `${c[0] - this.stars} more stars for the next star chest`); if (b) put(g, b.need, `${b.need - g} more golden egg${b.need - g > 1 ? 's' : ''} to hatch ${b.name}`);
+    for (const t of TROPHIES) if (!d.troph[t.i]) put(this.count(t.k), t.n, `${Math.ceil(t.n - this.count(t.k)).toLocaleString('en')} to go for the ${t.name} trophy`); return out.sort((a, b) => b[0] - a[0])[0]?.[1] || ''; }
   /** What a mystery egg can still contain: always something you do not have. */
   get pool() { const d = this.d; return [...SKINS.filter(s => s.price > 0 && s.price <= 2500 && !d.skins.includes(s.id)).map(o => ({ t: 'skin', o })), ...HATLIST.filter(h => !this.hasHat(h.id)).map(o => ({ t: 'hat', o })), ...TRAILS.filter(t => t.price <= 2000 && !d.trails.includes(t.id)).map(o => ({ t: 'trail', o }))]; }
   hatch() { const P = this.pool, d = this.d; if (!P.length || d.coins < EGGCOST) return null; d.coins -= EGGCOST; const q = P[Math.floor(Math.random() * P.length)]; (q.t === 'skin' ? d.skins : q.t === 'hat' ? d.hats : d.trails).push(q.o.id); this.write(); return q; }
@@ -76,7 +86,9 @@ export class Save {
     if (endless) { best = G.score > d.best; d.best = Math.max(d.best, G.score); }
     let gold = false; if (G.goldGot && !D.twist && !d.gold[D.i] && win) { d.gold[D.i] = 1; gold = true; coins += 100; }
     coins = Math.round(coins * (1 + d.up.purse * 0.06 + this.perk('coin') * 0.15)); xp = Math.round(xp * (1 + this.perk('xp') * 0.2));
+    const buddy = BUDDIES.find(b => b.id === d.bud), b0 = this.budLevel(), extra = []; if (win) { d.buds[d.bud] = (d.buds[d.bud] || 0) + 1; if (this.budLevel() > b0) extra.push(`${buddy.name} grew to level ${this.budLevel()}`); } if (gold) { const n = Object.keys(d.gold).length, b = BUDDIES.find(q => q.need === n); if (b) extra.push(`${b.name} hatched! Meet your new buddy in the coop`); }
+    if (D.i >= 0 && D.i < LEVELS.length && !D.twist) { if (win) delete d.fail[D.i]; else d.fail[D.i] = (d.fail[D.i] || 0) + 1; }
     d.xp += xp; const up = this.rank - r0; if (up > 0) coins += up * (80 + this.rank * 20); d.coins += coins;
-    const news = this.award(); this.write(); return { win, coins, xp, x0, st, fresh, best, gold, up, news, fast, twist, score: G.score };
+    const news = this.award(); this.write(); return { win, coins, xp, x0, st, fresh, best, gold, up, news, extra, next: this.nextUp, fast, twist, score: G.score };
   }
 }

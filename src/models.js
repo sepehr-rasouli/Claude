@@ -70,44 +70,76 @@ export const TRAILS = [
 export const PERKS = { speed: 'Flies faster', magnet: 'Longer treat pull', coin: '+15% coins', xp: '+20% rank points', trio: 'Trios score +30%', turn: 'Rolls quicker', rush: 'Longer Cluck Rush', lungs: 'More flaps', time: '+8 seconds', heart: '+1 heart', shield: 'Starts with a shield' };
 
 export function makeChicken(skin, scale = 1, s0 = {}) {
-  const s = skin, g = new THREE.Group(), mat = modelMat({ px: 6, mat: s0.ghost ? { transparent: true } : null });
+  const s = skin, g = new THREE.Group(), mat = modelMat({ px: 6, mat: s0.ghost ? { transparent: true } : null }), core = new THREE.Group(); g.add(core);
   const plume = new Set([s.body, s.wing, s.tip]), lit = b => (s.glow && plume.has(b[6]) && !b[7] ? [...b.slice(0, 7), s.glow, b[8]] : b);
-  const add = (boxes, x, y, z, parent = g) => { const m = new THREE.Mesh(boxGeo(boxes.map(lit)), mat); m.position.set(x, y, z); m.frustumCulled = false; parent.add(m); return m; };
+  const add = (boxes, x, y, z, parent = core) => { const m = new THREE.Mesh(boxGeo(boxes.map(lit)), mat); m.position.set(x, y, z); m.frustumCulled = false; parent.add(m); return m; };
+  const grp = (x, y, z, parent = core) => { const q = new THREE.Group(); q.position.set(x, y, z); parent.add(q); return q; };
   const sh = mixHex(s.body, 0x6a4a5a, 0.16);
   const body = add([[0, -0.5, 0, 1.0, 0.92, 1.35, s.body], [0, -0.42, 0.55, 0.86, 0.8, 0.45, s.body], [0, -0.6, -0.05, 0.8, 0.16, 1.0, sh], [0, -0.2, -0.68, 0.78, 0.6, 0.3, s.body], ...(BACK[s.back] || [])], 0, 0, 0);
-  const tail = add([[0, 0, -0.1, 0.6, 0.5, 0.4, s.wing], [0, 0.22, -0.34, 0.44, 0.52, 0.34, s.tip], [0.2, 0.1, -0.36, 0.16, 0.4, 0.3, s.wing], [-0.2, 0.1, -0.36, 0.16, 0.4, 0.3, s.wing]], 0, 0.12, -0.7);
-  const neck = new THREE.Group(); neck.position.set(0, 0.34, 0.62); g.add(neck);
+  // a tail of three feathers that can fan out
+  const tail = grp(0, 0.12, -0.7); add([[0, 0, -0.1, 0.6, 0.5, 0.4, s.wing], [0, 0.22, -0.34, 0.3, 0.52, 0.34, s.tip]], 0, 0, 0, tail);
+  const fans = [1, -1].map(k => { const q = grp(0.14 * k, 0.02, -0.12, tail); add([[0.06 * k, 0.06, -0.26, 0.17, 0.46, 0.4, s.wing], [0.07 * k, 0.3, -0.42, 0.15, 0.26, 0.24, s.tip]], 0, 0, 0, q); return { q, k }; });
+  const neck = grp(0, 0.34, 0.62), head = grp(0, 0, 0, neck);
   const eye = mirror([[0.33, 0.28, 0.12, 0.06, 0.26, 0.24, 0xffffff], [0.355, 0.3, 0.17, 0.05, 0.17, 0.14, 0x1d1526], [0.375, 0.38, 0.19, 0.03, 0.07, 0.06, 0xffffff, 1], [0.335, 0.12, 0.16, 0.04, 0.1, 0.14, 0xff9d9d]]);
-  const comb = ['none', 'halo', 'shades', 'bunny', 'phones'].includes(s.hat) ? [[0, 0.64, 0.16, 0.14, 0.2, 0.18, s.comb], [0, 0.64, -0.04, 0.14, 0.3, 0.2, s.comb], [0, 0.6, -0.24, 0.14, 0.22, 0.18, s.comb]] : [];
-  add([[0, -0.16, -0.05, 0.6, 0.4, 0.56, s.body], [0, 0.06, 0, 0.66, 0.6, 0.64, s.body], ...eye, ...comb, [0, 0.16, 0.42, 0.26, 0.14, 0.3, s.beak], [0, 0.07, 0.38, 0.2, 0.1, 0.2, mixHex(s.beak, 0x803000, 0.25)], [0.07, -0.1, 0.34, 0.1, 0.2, 0.1, s.comb], [-0.07, -0.1, 0.34, 0.1, 0.2, 0.1, s.comb], ...HATS[s.hat]], 0, 0, 0, neck);
+  add([[0, -0.16, -0.05, 0.6, 0.4, 0.56, s.body], [0, 0.06, 0, 0.66, 0.6, 0.64, s.body], ...eye, [0, 0.16, 0.42, 0.26, 0.14, 0.3, s.beak], ...HATS[s.hat]], 0, 0, 0, head);
+  const comb = grp(0, 0.6, -0.04, head); if (['none', 'halo', 'shades', 'bunny', 'phones'].includes(s.hat)) add([[0, 0.02, 0.2, 0.14, 0.2, 0.18, s.comb], [0, 0.02, 0, 0.14, 0.32, 0.2, s.comb], [0, -0.02, -0.2, 0.14, 0.22, 0.18, s.comb]], 0, 0, 0, comb);
+  const jaw = grp(0, 0.15, 0.3, head); add([[0, -0.08, 0.08, 0.2, 0.1, 0.22, mixHex(s.beak, 0x803000, 0.25)]], 0, 0, 0, jaw);
+  const wattle = grp(0, 0.06, 0.34, head); add([[0.07, -0.18, 0, 0.1, 0.2, 0.1, s.comb], [-0.07, -0.18, 0, 0.1, 0.2, 0.1, s.comb]], 0, 0, 0, wattle);
+  const lids = add(mirror([[0.36, 0.27, 0.125, 0.07, 0.28, 0.26, mixHex(s.body, 0x6a4a5a, 0.28)]]), 0, 0, 0, head); lids.visible = false;
+  // wings in three parts, so the beat travels from shoulder to feather tip
   const wings = [1, -1].map(k => {
-    const root = new THREE.Group(); root.position.set(0.48 * k, 0.2, 0.12); g.add(root);
-    add([[0.42 * k, -0.06, 0, 0.9, 0.14, 0.86, s.wing], [0.42 * k, -0.05, -0.5, 0.84, 0.1, 0.24, s.tip]], 0, 0, 0, root);
-    const tip = new THREE.Group(); tip.position.set(0.86 * k, 0, 0); root.add(tip);
-    add([[0.3 * k, -0.05, 0.02, 0.66, 0.11, 0.74, s.wing], [0.3 * k, -0.04, -0.42, 0.6, 0.08, 0.26, s.tip], [0.72 * k, -0.04, -0.02, 0.24, 0.08, 0.5, s.tip], [0.62 * k, -0.04, -0.36, 0.2, 0.07, 0.3, s.tip]], 0, 0, 0, tip);
-    return { root, tip, k };
+    const root = grp(0.48 * k, 0.2, 0.12); add([[0.42 * k, -0.06, 0, 0.9, 0.14, 0.86, s.wing], [0.42 * k, -0.05, -0.5, 0.84, 0.1, 0.24, s.tip]], 0, 0, 0, root);
+    const tip = grp(0.86 * k, 0, 0, root); add([[0.27 * k, -0.05, 0.02, 0.6, 0.11, 0.74, s.wing], [0.27 * k, -0.04, -0.42, 0.54, 0.08, 0.26, s.tip]], 0, 0, 0, tip);
+    const fin = grp(0.54 * k, 0, 0, tip); add([[0.16 * k, -0.04, 0.12, 0.34, 0.08, 0.24, s.tip], [0.13 * k, -0.04, -0.14, 0.28, 0.07, 0.22, s.tip], [0.08 * k, -0.04, -0.4, 0.2, 0.07, 0.24, s.tip]], 0, 0, 0, fin);
+    return { root, tip, fin, k };
   });
-  const legs = new THREE.Group(); legs.position.set(0, -0.5, -0.2); g.add(legs);
-  add(mirror([[0.24, -0.42, 0, 0.1, 0.44, 0.1, s.beak], [0.24, -0.46, 0.1, 0.3, 0.08, 0.36, s.beak]]), 0, 0, 0, legs);
+  const legs = [1, -1].map(k => { const hip = grp(0.24 * k, -0.42, -0.2); add([[0, -0.46, 0, 0.1, 0.46, 0.1, s.beak], [0, -0.5, 0.1, 0.3, 0.08, 0.36, s.beak]], 0, 0, 0, hip); return { hip, k }; });
   g.scale.setScalar(scale);
-  g.userData = { body, tail, neck, wings, legs, mat, flap: 0 };
+  g.userData = { core, body, tail, fans, neck, head, comb, jaw, wattle, lids, wings, legs, mat, t: null, sp: {}, blink: 2, gait: 0 };
   return g;
 }
-/** Pose the chicken from flight state. t is seconds, s: {flap, tuck, phi, alpha, sx, sy, run} */
+/** Damped spring kept per chicken: gives every joint weight, overshoot and follow-through. */
+const spring = (d, k, to, w, z, dt) => { const s = (d.sp[k] ||= { x: to, v: 0 }); for (let n = Math.ceil(dt / 0.01), h = dt / n; n > 0; n--) { s.v += (w * w * (to - s.x) - 2 * z * w * s.v) * h; s.x += s.v * h; } return s; };
+/** Pose the chicken from flight state. t is seconds, s: {flap, tuck, phi, alpha, sx, sy, land, run, hurt, dance, effort, look, cluck} */
 export function poseChicken(g, t, s) {
-  const d = g.userData; let a, b;
-  if (s.flap > 0) { const u = 1 - s.flap; a = Math.cos(u * Math.PI * 1.5) * 1.05 - 0.05; b = -Math.sin(u * Math.PI * 1.5) * 0.7; }
-  else { const c = Math.sin(t * 8.5) * 0.14; a = 0.16 + c; b = 0.1 + Math.sin(t * 8.5 - 1) * 0.12; }
-  const k = s.tuck;
+  const d = g.userData, dt = d.t == null ? 0 : Math.min(0.06, Math.max(0, t - d.t)), k = s.tuck, dance = s.dance || 0; d.t = t;
+  // --- wings. A stroke: quick lift, hard beat down, soft recovery. Between strokes, a glide that breathes.
+  let a; if (s.flap > 0) { const u = 1 - s.flap; a = u < 0.2 ? 0.2 + 5.2 * u : 1.24 * Math.cos((u - 0.2) / 0.8 * Math.PI * 1.12) - 0.12; } else { const e = s.effort || 0; a = 0.17 + Math.sin(t * (6 + e * 4)) * (0.07 + 0.2 * e); }
+  if (dance > 0) a = 0.7 + Math.sin(t * 15) * 0.55; if (s.hurt > 0) a = 0.6 + Math.sin(t * 34) * 0.5;
+  const R = spring(d, 'wing', a, s.flap > 0 ? 42 : 17, s.flap > 0 ? 0.75 : 0.6, dt), T = spring(d, 'tip', clampA(-R.v * 0.055 + 0.08), 26, 0.55, dt), F = spring(d, 'fin', clampA(-R.v * 0.05 - T.v * 0.02 + 0.05), 20, 0.5, dt), K = spring(d, 'tuck', k, 16, 0.72, dt).x, X = spring(d, 'sx', s.sx, 13, 0.55, dt), Y = spring(d, 'sy', s.sy || 0, 12, 0.6, dt);
   for (const w of d.wings) {
-    const asym = s.sx * w.k * 0.18;
-    w.root.rotation.set((s.sy || 0) * -0.18, w.k * k * 1.15, w.k * ((a + asym) * (1 - k) - 0.35 * k));
-    w.tip.rotation.set(0, w.k * k * 0.5, w.k * (b + asym) * (1 - k));
+    const as = X.x * w.k * 0.2, o = 1 - K;
+    w.root.rotation.set(Y.x * -0.2 - R.v * 0.012 * o, w.k * K * 1.15, w.k * ((R.x + as) * o - 0.35 * K)); w.tip.rotation.set(-R.v * 0.01 * o, w.k * K * 0.55, w.k * (T.x + as) * o); w.fin.rotation.set(0, w.k * K * 0.3, w.k * (F.x + as * 0.8) * o);
   }
-  // real chickens hold their head level: counter most of the bank and look into the turn
-  d.neck.rotation.set(-s.alpha * 1.2 - (s.sy || 0) * 0.2, -s.sx * 0.45, s.phi * 0.62);
-  d.tail.rotation.set((s.sy || 0) * 0.35 - 0.1, s.sx * 0.3, 0); d.legs.rotation.x = 1.15 - (s.land || 0) * 1.1 + Math.sin(t * 6) * 0.05;
+  // --- body: bobs against the wings, squashes on impact, stretches in a dive
+  const sq = spring(d, 'sq', (s.squash || 0) + K * -0.12, 24, 0.32, dt).x, hop = dance > 0 ? Math.abs(Math.sin(t * 7)) : 0; d.core.position.y = clampA(-R.v * 0.011) * (1 - K) + hop * 0.55; d.core.scale.set(1 + sq * 0.5, 1 - sq + (hop - 0.5) * (dance > 0 ? 0.12 : 0), 1 + sq * 0.35);
+  d.core.rotation.set(clampA(R.v * 0.006) * (1 - K), dance > 0 ? Math.sin(t * 3.5) * 0.7 : 0, (dance > 0 ? Math.sin(t * 7) * 0.16 : 0) + (s.hurt > 0 ? Math.sin(t * 40) * 0.22 * s.hurt : 0));
+  // --- head: real chickens hold it level, so it cancels bank and bob, then looks where it is going
+  const lx = s.look ? s.look[0] : 0, ly = s.look ? s.look[1] : 0, hy = spring(d, 'hy', -s.sx * 0.42 + lx * 0.5, 11, 0.7, dt), hx = spring(d, 'hx', -s.alpha * 1.2 - (s.sy || 0) * 0.22 - ly * 0.4 + K * 0.18, 12, 0.65, dt);
+  d.neck.rotation.set(hx.x, hy.x, s.phi * 0.62); d.neck.position.set(0, 0.34 - d.core.position.y * 0.6, 0.62 + K * 0.1 + (s.run ? Math.sin(d.gait * 2) * 0.09 : 0)); d.comb.rotation.set(spring(d, 'cb', clampA(-hx.v * 0.12 - R.v * 0.02), 22, 0.25, dt).x - K * 0.5, 0, spring(d, 'cz', clampA(-hy.v * 0.14), 20, 0.25, dt).x); d.wattle.rotation.set(spring(d, 'wt', clampA(R.v * 0.05) + K * 0.6, 16, 0.22, dt).x, 0, spring(d, 'wz', clampA(-X.v * 0.12), 14, 0.22, dt).x);
+  d.blink -= dt; if (d.blink < -0.11) d.blink = 1.4 + ((t * 7.31) % 1) * 3; d.lids.visible = d.blink < 0 || s.hurt > 0.55; d.jaw.rotation.x = spring(d, 'jaw', s.cluck || s.hurt > 0 || dance > 0 && Math.sin(t * 14) > 0 ? 0.6 : s.flap > 0.5 ? 0.25 : 0, 40, 0.6, dt).x;
+  // --- tail steers and fans open for slow flight, landings and hard turns
+  d.tail.rotation.set(Y.x * 0.38 - 0.08 - R.v * 0.01, X.x * 0.34 + X.v * 0.02, 0); const fan = spring(d, 'fan', Math.min(1, Math.abs(s.sx) * 0.5 + (s.land || 0) + Math.max(0, s.sy || 0) * 0.35 + (dance > 0 ? 0.8 : 0)) * (1 - K), 14, 0.5, dt).x; for (const q of d.fans) q.q.rotation.set(0, -q.k * (0.06 + fan * 0.55), -q.k * fan * 0.25);
+  // --- legs: tucked back in flight, trailing in turns, running when the ground is close
+  d.gait += dt * (s.run ? 17 : 5); const L = spring(d, 'leg', s.run ? 0.25 : 1.15 - (s.land || 0) * 1.15 - Math.max(0, R.v) * 0.012, 13, 0.6, dt).x; for (const q of d.legs) q.hip.rotation.set(L + Math.sin(d.gait + (q.k > 0 ? 0 : Math.PI)) * (s.run ? 0.95 : 0.07), 0, -X.x * 0.22);
 }
+const clampA = v => (v < -0.9 ? -0.9 : v > 0.9 ? 0.9 : v);
+
+// ---------------------------------------------------------------- flying buddies
+const bud = (b, w, x = []) => [[0, -0.4, 0, 0.8, 0.74, 0.8, b], [0, 0.18, 0.2, 0.62, 0.55, 0.56, b], [0, 0.32, 0.54, 0.2, 0.13, 0.2, 0xff9420], ...mirror([[0.32, 0.38, 0.3, 0.05, 0.17, 0.15, 0x1d1526], [0.33, 0.46, 0.34, 0.05, 0.06, 0.06, 0xffffff, 1], [0.72, -0.06, -0.02, 0.66, 0.12, 0.6, w], [0.18, -0.58, 0.1, 0.16, 0.2, 0.24, 0xff9420]]), [0, 0, -0.5, 0.36, 0.3, 0.26, w], ...x];
+/** need: golden eggs to hatch. Power grows from level 1 to 5 as the buddy flies with you. */
+export const BUDDIES = [
+  { id: 'peep', name: 'Peep', need: 0, desc: 'Darts off to fetch treats', boxes: bud(0xffe14a, 0xffc929, [[0, 0.7, 0.16, 0.1, 0.22, 0.1, 0xffc929]]) },
+  { id: 'puff', name: 'Puff', need: 3, desc: 'Refills your wings when you tire', boxes: bud(0xf4f8ff, 0xc8dcff, [[0, 0.68, 0.15, 0.66, 0.24, 0.6, 0xffffff, 0.2], [0.2, 0.86, 0.1, 0.34, 0.2, 0.34, 0xffffff, 0.2]]) },
+  { id: 'sparky', name: 'Sparky', need: 7, desc: 'Charges the Cluck Rush', boxes: bud(0xffa02b, 0xff6a1f, [[0, 0.7, 0.16, 0.12, 0.34, 0.12, 0xffe14a, 1], [0.16, 0.66, 0.1, 0.1, 0.22, 0.1, 0xffe14a, 1], [-0.16, 0.66, 0.1, 0.1, 0.22, 0.1, 0xffe14a, 1]]) },
+  { id: 'dot', name: 'Dot', need: 12, desc: 'Mends a lost heart', boxes: bud(0xff5a6e, 0xd6293e, [[0.2, 0.33, -0.05, 0.2, 0.05, 0.2, 0x2b2338], [-0.2, 0.33, -0.2, 0.2, 0.05, 0.2, 0x2b2338], ...mirror([[0.14, 0.7, 0.24, 0.05, 0.28, 0.05, 0x2b2338]])]) },
+  { id: 'tock', name: 'Tock', need: 18, desc: 'Every trio adds time', boxes: bud(0xe0a63c, 0x9a6632, [[0, -0.22, 0.4, 0.5, 0.5, 0.06, 0xfff6e0, 0.7], [0, 0, 0.44, 0.06, 0.24, 0.05, 0x2b2338], [0, 0.7, 0.16, 0.34, 0.12, 0.34, 0x8a4a38]]) },
+  { id: 'flint', name: 'Flint', need: 25, desc: 'Burns a hazard out of the way', boxes: bud(0x5fae5a, 0xd6462f, [...mirror([[0.18, 0.7, 0.02, 0.1, 0.24, 0.1, 0xffe08a]]), [0, 0.34, -0.3, 0.12, 0.22, 0.2, 0xff8a2b], [0, 0.0, -0.72, 0.16, 0.16, 0.34, 0x5fae5a]]) },
+  { id: 'echo', name: 'Echo', need: 33, desc: 'Copies some of every score', boxes: bud(0xb57bff, 0x2de2ff, [[0, 0.7, 0.16, 0.12, 0.26, 0.3, 0xff3da6, 0.8], [0, 0.4, 0.3, 0.7, 0.14, 0.12, 0x2b2338]]) },
+  { id: 'shelly', name: 'Shelly', need: 42, desc: 'Takes a hit for you', boxes: bud(0x7bd68a, 0x4fa86a, [[0, 0.18, -0.16, 0.92, 0.34, 0.9, 0x8a5a2b], [0, 0.46, -0.16, 0.6, 0.18, 0.6, 0xa8743c]]) },
+];
+export const BUDXP = [0, 3, 8, 16, 30]; // flights needed for each level
+
 export const chickBoxes = [[0, -0.4, 0, 0.8, 0.7, 0.8, 0xffe14a], [0, 0.15, 0.2, 0.6, 0.55, 0.56, 0xffe96e], [0, 0.32, 0.54, 0.18, 0.12, 0.18, 0xff9420], ...mirror([[0.31, 0.38, 0.3, 0.05, 0.16, 0.14, 0x1d1526], [0.45, -0.15, 0, 0.14, 0.36, 0.5, 0xffc929], [0.18, -0.58, 0.1, 0.16, 0.2, 0.24, 0xff9420]])];
 export const crowBoxes = [[0, -0.5, 0, 1.0, 0.9, 1.6, 0x2c2740], [0, 0.1, 0.9, 0.7, 0.66, 0.7, 0x352f4d], [0, 0.22, 1.42, 0.24, 0.2, 0.5, 0xf2b632], ...mirror([[0.36, 0.42, 1.02, 0.05, 0.2, 0.2, 0xff3d4f, 1], [1.1, 0, 0, 1.4, 0.14, 0.9, 0x221d33], [2.1, 0.02, -0.1, 0.8, 0.1, 0.6, 0x4a3f73]]), [0, -0.1, -1.1, 0.7, 0.12, 0.8, 0x221d33], [0, 0.74, 0.8, 0.8, 0.12, 0.8, 0x6b2f9e], [0, 0.84, 0.75, 0.5, 0.34, 0.5, 0x7f3dbb]];
 

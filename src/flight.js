@@ -28,7 +28,7 @@ export class Flight {
     this.mat = new Matrix4();
     this.reset(this.pos, 0);
   }
-  reset(pos, heading, speed = 30) {
+  reset(pos, heading, speed = 28) {
     this.pos.copy(pos); this.prev.copy(pos);
     this.vel.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
     this.phi = 0; this.p = 0; this.alpha = 0.08; this.V = speed; this.gamma = 0; this.n = 1;
@@ -36,7 +36,7 @@ export class Flight {
     this.trick = null; this.trickAng = 0; this.rush = 0; this.stall = 0; this.boost = 0; this.alt = 20; this.flaps = 0;
     this.orient(UP);
   }
-  get vmax() { return 58 + this.up2.fast * 1.5 + this.up2.speed * 2.5 + (this.rush > 0 ? 14 : 0); }
+  get vmax() { return 49 + this.up2.fast * 1.5 + this.up2.speed * 1.6 + (this.rush > 0 ? 10 : 0); }
 
   flap() {
     if (this.flapCd > 0 || this.trick?.kind === 'loop') return false;
@@ -49,7 +49,7 @@ export class Flight {
   startTrick(sx, sy) {
     if (this.trick) return null;
     if (Math.abs(sx) > 0.35 && Math.abs(sx) >= Math.abs(sy)) { this.trick = { kind: 'roll', t: 0, dir: Math.sign(sx) }; return 'roll'; }
-    if (sy > 0.35 && this.V > 25) {
+    if (sy > 0.35 && this.V > 22) {
       const h = tmp.set(this.vel.x, 0, this.vel.z).normalize();
       this.trick = { kind: 'loop', th: this.gamma, th0: this.gamma, v0: Math.max(this.V, 32), y0: this.pos.y, h: h.clone() };
       return 'loop';
@@ -110,15 +110,15 @@ export class Flight {
     const over = V - this.vmax; if (over > 0) D += over * over * 0.5 + over * 2;
 
     // --- thrust: easy cruising paddle, flap strokes, boosts
-    const cruise = 31 + this.up2.fast + this.up2.speed * 0.8;
+    const cruise = 27.5 + this.up2.fast + this.up2.speed * 0.6;
     let T = 2.7 * clamp((cruise + 5 - V) / 6, 0, 1.6) * (1 - this.tuck);
-    if (this.boost > 0) T += 15;
-    if (this.rush > 0) T += 30;
+    if (this.boost > 0) T += 9;
+    if (this.rush > 0) T += 20;
     acc.set(0, -GRAV, 0).addScaledVector(fd, T - D);
     acc.addScaledVector(u0, L * Math.cos(this.phi)).addScaledVector(r0, L * Math.sin(this.phi));
     if (this.flapT > 0) {
       const s = Math.sin((1 - this.flapT / 0.26) * Math.PI) * 1.57;
-      acc.addScaledVector(fd, 17 * s).addScaledVector(u0, 8 * s);
+      acc.addScaledVector(fd, 13 * s).addScaledVector(u0, 8 * s);
     }
     if (this.trick) {
       const k = this.trick; k.t += dt;

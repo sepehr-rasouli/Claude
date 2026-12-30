@@ -144,8 +144,9 @@ export class World {
     this.arches = [];
     if (L.arch && !this.opt.noArch) for (let s = 230; s < C.len - 140; s += 20) if (Math.abs(C.bankAt(s)) < 0.22 && Math.abs(C.bankAt(s - 40)) < 0.4 && s - (this.arches.at(-1) ?? 0) > 330) { const p = C.at(s, new THREE.Vector3()), t = C.tan(s); this.addProp(L.arch, p.x, p.y - 3, p.z, Math.atan2(t.x, t.z), 1); this.arches.push(s); }
     for (const [f, a, b, up, n, sc] of [[L.float, 24, 70, 22, C.len / 130, 1], [L.float2, 130, 260, 90, 5, 3]]) if (f) for (let k = 0; k < n; k++) { const p = C.off(rnd() * C.len, rnd.pick([-1, 1]) * rnd.range(a, b), rnd.range(-6, up), new THREE.Vector3()), i = cellOf(p.x), j = cellOf(p.z); if (i < 0 || j < 0 || i >= N || j >= N) continue; const rr = propGeo(f).boundingSphere.radius * sc; p.y = Math.max(p.y, this.h(p.x, p.z) + rr + 3); let bad = false; for (let m = 0; m < C.n; m++) if (Math.hypot(C.xz[m][0] - p.x, C.xz[m][1] - p.z) < rr + 9) bad = true; if (!bad) this.addProp(f, p.x, p.y, p.z, rnd() * TAU, sc); }
-    this.pm = modelMat({ px: 1.1 }); this.inst = {};
-    for (const id in this.types) { const cap = Math.min(this.types[id].length, 420), m = new THREE.InstancedMesh(propGeo(id), this.pm, cap); m.frustumCulled = false; m.count = 0; this.inst[id] = m; this.group.add(m); }
+    this.pm = modelMat({ px: 1.1 }); this.mats = {}; const TALL = { oak: 0.018, maple: 0.018, sakura: 0.02, sakuraW: 0.02, palm: 0.035, bamboo: 0.045, pine: 0.018, pineG: 0.018, acacia: 0.02, fernT: 0.035, windpine: 0.045, spooktree: 0.016, kapok: 0.01, kelp: 0.075, banner: 0.03, balloonR: 0.05, deadtree: 0.012 }, LOW = { tuft: 0.16, flower: 0.16, flowerY: 0.16, fern: 0.14, grassY: 0.18, anemone: 0.2 };
+    const matFor = id => TALL[id] ? (this.mats[id] ||= modelMat({ px: 1.1, sway: TALL[id] * (1 + L.gust * 0.25) })) : LOW[id] ? (this.mats[id] ||= modelMat({ px: 1.1, sway: LOW[id], root: 0 })) : id === 'mill' ? (this.mats.mill ||= modelMat({ px: 1.1, spin: [4.7, 15.5] })) : this.pm; this.inst = {};
+    for (const id in this.types) { const cap = Math.min(this.types[id].length, 420), m = new THREE.InstancedMesh(propGeo(id), matFor(id), cap); m.frustumCulled = false; m.count = 0; this.inst[id] = m; this.group.add(m); }
   }
 
   bake() {
@@ -211,5 +212,5 @@ export class World {
     }
     return best && { d: bd, o: best };
   }
-  dispose() { this.dispose_.forEach(d => d.dispose()); this.tm.dispose(); this.pm.dispose(); this.cm.dispose(); for (const k in this.inst) this.inst[k].dispose(); this.group.removeFromParent(); }
+  dispose() { this.dispose_.forEach(d => d.dispose()); this.tm.dispose(); this.pm.dispose(); for (const k in this.mats) this.mats[k].dispose(); this.cm.dispose(); for (const k in this.inst) this.inst[k].dispose(); this.group.removeFromParent(); }
 }

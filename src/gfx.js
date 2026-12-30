@@ -27,10 +27,19 @@ vec3 fog(vec3 c,vec3 w){float d=length(w-cameraPosition)*uFogD;return mix(c,uFog
 
 /** Lit, vertex-coloured material used by every model. Grey vertices take the instance tint. */
 export function modelMat(opt = {}) {
+  // flap: [start of wing, beats per second x 2pi, height]; sway: how far tops lean in the wind; spin: [z of the blades, hub height]
+  const mv = (opt.flap ? `{float w=max(abs(p.x)-${opt.flap[0].toFixed(2)},0.),a=uTime*${opt.flap[1].toFixed(1)}+ph;p.y+=w*(sin(a)*.8+.12)*${opt.flap[2].toFixed(2)};p.x-=sign(p.x)*w*(.5-.5*cos(a*2.))*.12;}` : '')
+    + (opt.sway ? `{float k=max(p.y-${(opt.root ?? 2).toFixed(1)},0.)*${opt.sway.toFixed(3)};p.x+=k*(sin(uTime*1.25+ph)+.4*sin(uTime*2.9+ph*1.7+p.y*.2));p.z+=k*.7*cos(uTime*1.05+ph);}` : '')
+    + (opt.spin ? `if(p.z>${opt.spin[0].toFixed(1)}){float a=uTime*.9+ph,c=cos(a),s=sin(a);vec2 q=p.xy-vec2(0.,${opt.spin[1].toFixed(1)});p.xy=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+vec2(0.,${opt.spin[1].toFixed(1)});n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}` : '');
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 }, uAlpha: { value: 1 } },
-    vertexShader: `attribute vec4 aCol;varying vec3 vC,vW,vN,vL;varying float vG;uniform vec3 uTint;
-    void main(){vec4 p=vec4(position,1.);vec3 n=normal;vL=position-normal*.02;
+    vertexShader: `attribute vec4 aCol;varying vec3 vC,vW,vN,vL;varying float vG;uniform vec3 uTint;uniform float uTime;
+    void main(){float ph=0.;
+    #ifdef USE_INSTANCING
+    ph=instanceMatrix[3].x*.07+instanceMatrix[3].z*.05;
+    #endif
+    vec4 p=vec4(position,1.);vec3 n=normal;vL=position-normal*.02;
+    ${mv}
     vec3 t=uTint;
     #ifdef USE_INSTANCING
     p=instanceMatrix*p;n=mat3(instanceMatrix)*n;

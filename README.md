@@ -31,6 +31,9 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 | Stormcrown Citadel | crown jewels | Crown Jewels, Eye of the Storm, The Storm Goose (boss) |
 
 - **Eight mission types:** harvest, ring race, chick rescue, egg bombing with a live impact marker, thief chase, air show (varied tricks score style), rooster duel, and boss fights where gates and trios crack the shield. Plus **Forever Flight**, an endless mode with a new course each day, and a **Daily twist**: a level you know with one rule changed.
+- **Open sky:** Forever Flight lets you pick a lucky feather every 8 gates, stacking upgrades for that flight. Free flight has no timer and no hazards.
+- **Buddies:** eight chicks that fly beside you, each with a job. Golden eggs hatch them and wins raise them to level 5.
+- **Second chances:** once per flight, six quick flaps save you when the last heart goes. After two losses on a level you get an extra heart and more time.
 - **Trios:** treats come in three colours. Three of a colour in a row bursts and pulls in the rest nearby. Chain trios for more.
 - **Virages:** gates on bends are tilted to the exact bank a clean turn needs. Match the lean for a perfect virage.
 - **Risk pays:** near misses and low skimming score, refill your wings and charge the Cluck Rush.
@@ -48,7 +51,7 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 | Barrel roll / loop | tap Dive while steering hard / pulling up | tap Shift |
 | Drop egg, Cluck Rush | Egg, Rush | E, R |
 
-Tilt steering (Android), pull-down-to-climb, left-handed layout, flight assist and pixel size are in Settings.
+Tilt steering (Android), pull-down-to-climb, left-handed layout, flight assist, pixel size and flight speed (60% to 140%) are in Settings. The speed setting scales the whole flight, timers included, so levels stay fair.
 
 ## Flight model
 
