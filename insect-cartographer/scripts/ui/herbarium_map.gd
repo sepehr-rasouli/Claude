@@ -45,6 +45,8 @@ var _beacons: Array[LandmarkBeacon] = []
 var _lines: Array[SilkLine] = []
 var _marks: Array[Dictionary] = []
 var _fog: PackedByteArray = PackedByteArray()
+# The same cells, eight to a byte, kept ready for saving.
+var _bits: PackedByteArray = PackedByteArray()
 var _fog_image: Image
 var _fog_texture: ImageTexture
 var _fog_dirty: bool = true
@@ -56,6 +58,7 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fog.resize(FOG_RES * FOG_RES)
+	_bits.resize(_fog.size() / 8)
 	_fog_image = Image.create_empty(FOG_RES, FOG_RES, false, Image.FORMAT_RGBA8)
 	_fog_texture = ImageTexture.create_from_image(_fog_image)
 	_build_ui()
@@ -235,7 +238,9 @@ func record_explored(pos: Vector3, radius: float) -> void:
 		for x: int in range(maxi(floori(center.x - reach.x), 0), mini(ceili(center.x + reach.x), FOG_RES - 1) + 1):
 			var d: Vector2 = (Vector2(float(x) + 0.5, float(y) + 0.5) - center) / reach
 			if d.length_squared() <= 1.0 and _fog[y * FOG_RES + x] == 0:
-				_fog[y * FOG_RES + x] = 1
+				var i: int = y * FOG_RES + x
+				_fog[i] = 1
+				_bits[i >> 3] |= 1 << (i & 7)
 				_fog_dirty = true
 
 
@@ -252,16 +257,12 @@ func get_explored_share() -> float:
 
 ## Explored cells packed one bit each, as base64.
 func export_explored() -> String:
-	var bits: PackedByteArray = PackedByteArray()
-	bits.resize(_fog.size() / 8)
-	for i: int in _fog.size():
-		if _fog[i] == 1:
-			bits[i >> 3] |= 1 << (i & 7)
-	return Marshalls.raw_to_base64(bits)
+	return Marshalls.raw_to_base64(_bits)
 
 
 func import_explored(encoded: String) -> void:
 	_fog.fill(0)
+	_bits.fill(0)
 	_fog_dirty = true
 	if encoded.is_empty():
 		return
@@ -271,6 +272,7 @@ func import_explored(encoded: String) -> void:
 			_import_old_page(bits, side, OLD_PAGES[side])
 	if bits.size() * 8 != _fog.size():
 		return
+	_bits = bits
 	for i: int in _fog.size():
 		_fog[i] = (bits[i >> 3] >> (i & 7)) & 1
 
@@ -293,7 +295,9 @@ func _import_old_page(bits: PackedByteArray, side: int, half: float) -> void:
 			continue
 		var old: Vector2i = Vector2i((at / half * 0.5 + Vector2.ONE * 0.5) * float(side))
 		var bit: int = old.y * side + old.x
-		_fog[i] = (bits[bit >> 3] >> (bit & 7)) & 1
+		if (bits[bit >> 3] >> (bit & 7)) & 1 == 1:
+			_fog[i] = 1
+			_bits[i >> 3] |= 1 << (i & 7)
 
 
 func update_player_marker(pos: Vector3, fwd: Vector3) -> void:

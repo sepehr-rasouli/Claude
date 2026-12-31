@@ -74,7 +74,9 @@ static func exclusions() -> Array[Vector3]:
 			out.append(Vector3(at.x, at.y, 4.0))
 	for spot: Vector2 in LOOKOUTS:
 		out.append(Vector3(spot.x, spot.y, 7.0))
-	for spots: Array[Vector2] in [WISPS, CLOCKS, BELLS]:
+	for spot: Vector2 in CLOCKS:
+		out.append(Vector3(spot.x, spot.y, 9.0))
+	for spots: Array[Vector2] in [WISPS, BELLS]:
 		for spot: Vector2 in spots:
 			out.append(Vector3(spot.x, spot.y, 5.0))
 	return out

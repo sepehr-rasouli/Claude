@@ -489,9 +489,9 @@ func _build_clock(index: int) -> void:
 		var side: Vector3 = MathNoise.any_tangent(out)
 		var tip: Vector3 = out * 5.0
 		fluff.tri(out * 0.8 - side * 0.05, tip, out * 0.8 + side * 0.05, Color("e9e4d4"))
-		for k: int in 5:
-			var ray: Vector3 = side.rotated(out, TAU * float(k) / 5.0)
-			var edge: Vector3 = ray.cross(out) * 0.09
+		for k: int in 7:
+			var ray: Vector3 = side.rotated(out, TAU * float(k) / 7.0)
+			var edge: Vector3 = ray.cross(out) * 0.15
 			fluff.tri(tip - edge, tip + ray * 1.25 + out * 0.5, tip + edge, Color.WHITE)
 	var head: MeshInstance3D = MeshUtils.add_mesh_instance(root, fluff.to_mesh(), CreatureMeshes.body_material(), "Head")
 	head.position.y = 20.0

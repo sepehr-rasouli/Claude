@@ -78,7 +78,7 @@ func apply_settings(reduced_motion: bool, graphics_quality: int) -> void:
 		return
 	var practical: CameraAttributesPractical = CameraAttributesPractical.new()
 	practical.dof_blur_far_enabled = true
-	practical.dof_blur_far_distance = 70.0
+	practical.dof_blur_far_distance = 150.0
 	practical.dof_blur_far_transition = 160.0
 	practical.dof_blur_amount = 0.05
 	attributes = practical
