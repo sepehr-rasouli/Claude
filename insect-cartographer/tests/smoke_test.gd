@@ -127,7 +127,8 @@ func _test_stamps() -> void:
 		_check(int(atlas.call("resolve_stamp_kind", kinds[i])) == i, "stamp %s" % kinds[i])
 	var registry: Script = load("res://scripts/data/landmark_data.gd")
 	var ids: PackedStringArray = registry.call("ids")
-	_check(ids == PackedStringArray(["moss_home", "bottle_cap_ridge", "dew_basin", "thistle_top", "bark_overhang", "silk_waypost", "curio_elytra", "lily_pond", "mushroom_hollow", "brickfall", "strawberry_vale", "ant_hill", "fallen_jar"]), "landmark ids")
+	_check(ids == PackedStringArray(["moss_home", "bottle_cap_ridge", "dew_basin", "thistle_top", "bark_overhang", "silk_waypost", "curio_elytra", "lily_pond", "mushroom_hollow", "brickfall", "strawberry_vale", "ant_hill", "fallen_jar",
+		"boot_town", "sandpit", "stone_gnome", "blue_teacup", "old_root", "great_wheel", "fallen_hive", "lantern_pumpkin"]), "landmark ids")
 	var edge: Vector3 = registry.call("table_edge")
 	_check(is_equal_approx(edge.y, 416.0) and absf(edge.distance_to(Vector3(50.0, 345.0, -185.0)) - 123.15) < 0.01, "table to spout gap")
 

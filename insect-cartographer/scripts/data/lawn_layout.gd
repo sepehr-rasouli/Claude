@@ -41,11 +41,11 @@ const TRIALS: Array[Dictionary] = [
 	{"id": "hollow", "name": "Cap to cap", "text": "Down from the elder cap through the hollow", "limit": 40.0, "gold": 7.0, "silver": 11.0,
 		"rings": [Vector3(-9.0, 54.0, -172.0), Vector3(3.0, 42.0, -161.0), Vector3(14.0, 26.0, -150.0), Vector3(-6.0, 12.0, -140.0), Vector3(-30.0, 2.4, -146.0)]},
 	{"id": "gnome", "name": "Off the hat", "text": "Jump from the gnome's hat and glide the rings", "limit": 30.0, "gold": 7.0, "silver": 10.0,
-		"rings": [Vector3(66.0, 171.0, 389.0), Vector3(68.0, 141.0, 354.0), Vector3(60.0, 110.0, 320.0), Vector3(44.0, 78.0, 290.0), Vector3(28.0, 46.0, 259.0), Vector3(30.0, 14.0, 226.0)]},
-	{"id": "dunes", "name": "Dune run", "text": "Round the funnels. Bring a cricket", "limit": 60.0, "gold": 14.0, "silver": 20.0,
-		"rings": [Vector3(253.0, 2.8, 355.0), Vector3(251.0, 2.8, 315.0), Vector3(269.0, 2.8, 271.0), Vector3(319.0, 2.8, 263.0), Vector3(353.0, 2.8, 273.0), Vector3(415.0, 2.8, 293.0), Vector3(423.0, 2.8, 335.0), Vector3(405.0, 2.8, 393.0), Vector3(339.0, 2.8, 407.0)]},
-	{"id": "roots", "name": "Root rounds", "text": "Once around the Old Root, over every root", "limit": 60.0, "gold": 15.0, "silver": 21.0,
-		"rings": [Vector3(-301.0, 4.5, 51.0), Vector3(-335.0, 4.5, 91.0), Vector3(-387.5, 4.5, 100.8), Vector3(-433.8, 4.5, 74.1), Vector3(-452.0, 4.5, 24.0), Vector3(-433.8, 4.5, -26.1), Vector3(-387.5, 4.5, -52.8), Vector3(-335.0, 4.5, -43.0)]},
+		"rings": [Vector3(66.0, 169.0, 389.0), Vector3(66.0, 131.0, 354.0), Vector3(58.0, 97.0, 320.0), Vector3(43.0, 64.0, 290.0), Vector3(28.0, 32.0, 260.0), Vector3(26.0, 10.0, 239.0)]},
+	{"id": "dunes", "name": "Dune run", "text": "Round the funnels. Bring a cricket", "limit": 60.0, "gold": 11.0, "silver": 21.0,
+		"rings": [Vector3(253.0, 2.8, 355.0), Vector3(251.0, 2.8, 315.0), Vector3(269.0, 2.8, 271.0), Vector3(319.0, 2.8, 263.0), Vector3(353.0, 2.8, 273.0), Vector3(415.0, 2.8, 293.0), Vector3(423.0, 2.8, 335.0), Vector3(405.0, 2.8, 393.0)]},
+	{"id": "roots", "name": "Root rounds", "text": "Once around the Old Root, over every root", "limit": 60.0, "gold": 17.0, "silver": 32.0,
+		"rings": [Vector3(-289.4, 4.0, 54.8), Vector3(-329.0, 4.0, 101.9), Vector3(-389.6, 4.0, 112.6), Vector3(-442.9, 4.0, 81.9), Vector3(-456.0, 4.0, 24.0), Vector3(-442.9, 4.0, -33.9), Vector3(-389.6, 4.0, -64.6), Vector3(-329.0, 4.0, -53.9), Vector3(-289.4, 4.0, -6.8)]},
 ]
 
 ## Leaves on the pond, as (dx, dz, radius) from its centre. SINKERS go under

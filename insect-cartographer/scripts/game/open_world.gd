@@ -44,6 +44,8 @@ var _wisps: Array[Node3D] = []
 var _wisp_home: PackedVector3Array = PackedVector3Array()
 var _wisp_done: Array[bool] = []
 var _chased: int = -1
+# The one that just got away. It runs again once the beetle has stepped back.
+var _lost: int = -1
 var _hops: PackedVector3Array = PackedVector3Array()
 var _hop: int = 0
 var _clocks: Array[Node3D] = []
@@ -357,13 +359,15 @@ func _tick_wisps(at: Vector3, delta: float) -> void:
 		var wisp: Node3D = _wisps[i]
 		if not wisp.visible or (i != _chased and at.distance_squared_to(wisp.position) > WAKE * WAKE):
 			continue
+		if i == _lost and at.distance_to(_wisp_home[i]) > 16.0:
+			_lost = -1
 		var goal: Vector3 = _hops[_hop] if i == _chased else _wisp_home[i]
 		var bob: Vector3 = Vector3(sin(_time * 1.7 + float(i)), 0.6 * sin(_time * 2.9), cos(_time * 1.3)) * 0.8
 		wisp.position = wisp.position.lerp(goal + bob, MathNoise.damp(5.0, delta))
 		if at.distance_to(wisp.position) > WISP_REACH:
 			continue
 		if i != _chased:
-			if _chased < 0 and at.distance_to(_wisp_home[i]) < WISP_REACH + 2.0:
+			if _chased < 0 and i != _lost and at.distance_to(_wisp_home[i]) < WISP_REACH + 2.0:
 				_start_chase(i)
 		elif wisp.position.distance_to(goal) < 4.0:
 			_hop += 1
@@ -380,6 +384,7 @@ func _tick_wisps(at: Vector3, delta: float) -> void:
 		return
 	wisp_left -= delta
 	if wisp_left <= 0.0:
+		_lost = _chased
 		stop_chase()
 		wisp_lost.emit()
 

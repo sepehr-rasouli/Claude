@@ -102,7 +102,7 @@ func _build_scenery() -> void:
 	points["curio_elytra"] = shrine + Vector3.UP * 5.6
 
 	for entry: Dictionary in LandmarkData.LANDMARKS:
-		if LandmarkData.is_outer(entry["id"]):
+		if LandmarkData.ring_of(entry["id"]) > 0:
 			continue
 		var beacon: GreyboxBeacon = GreyboxBeacon.new()
 		beacon.setup_marker(entry)

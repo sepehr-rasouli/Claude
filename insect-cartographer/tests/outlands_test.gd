@@ -187,7 +187,7 @@ func _make_old_save() -> void:
 func _test_old_page() -> void:
 	var map: Node = (_world.call("get_scene_refs") as Dictionary)["herbarium_map"]
 	var share: float = map.call("get_explored_share")
-	_check(share > 0.28 and share < 0.42, "an old map keeps its place on the wider page (%.2f)" % share)
+	_check(share > 0.06 and share < 0.11, "an old map keeps its place on the wider page (%.2f)" % share)
 
 
 func _test_places() -> void:

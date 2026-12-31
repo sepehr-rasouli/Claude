@@ -42,7 +42,7 @@ const NPCS: Array[Dictionary] = [
 		"idle": ["Walk straight out. Never turn round to look at it.", "The castle was here before the desert. That is what they say. It leans a bit."]},
 	{"id": "wick", "name": "Wick", "kind": "moth", "on": "pumpkin_floor", "pos": Vector2(136.0, -388.0), "accent": Color("ff9a3a"),
 		"idle": ["The candle and I have an agreement. I look. I do not touch.", "It grins because it is hollow. That can happen to anyone."]},
-	{"id": "tansy", "name": "Tansy the pedlar", "kind": "snail", "pos": Vector2(-172.0, 346.0), "accent": Color("7a4fa8"),
+	{"id": "tansy", "name": "Tansy", "kind": "snail", "pos": Vector2(-172.0, 346.0), "accent": Color("7a4fa8"),
 		"idle": ["Sold out, my dear! You have the lot. I shall have to go home and find more junk."]},
 ]
 

@@ -33,6 +33,7 @@ const RIDE_SPEED: float = 2.5
 const RIDE_JUMP: float = 1.35
 ## Pip refuses anything steeper than this.
 const RIDE_SLOPE: float = 0.5
+const LEVEL_SETTLE: float = 0.2
 const SHADOW_REACH: float = 130.0
 
 var move_state: MoveState = MoveState.AIRBORNE
@@ -86,6 +87,8 @@ var _normal: Vector3 = Vector3.UP
 # "Stick up" on the current surface. Carried over edges while the stick is held.
 var _ref_fwd: Vector3 = Vector3.FORWARD
 var _move_dir: Vector3 = Vector3.ZERO
+# Seconds spent on level ground.
+var _level_time: float = 0.0
 var _move_amount: float = 0.0
 var _coyote: float = 0.0
 var _jump_buffer: float = 0.0
@@ -339,6 +342,7 @@ func _update_move_dir(delta: float) -> void:
 	# On floors and ceilings "up" on the stick is away from the camera; on
 	# walls it is up the wall.
 	var steep: float = smoothstep(0.35, 0.75, 1.0 - absf(up.y))
+	_level_time = _level_time + delta if up.y > 0.85 else 0.0
 	var ideal: Vector3 = MathNoise.tangent(cam_fwd.lerp(Vector3.UP, steep), up, MathNoise.any_tangent(up))
 	_ref_fwd = MathNoise.tangent(_ref_fwd, up, ideal)
 	if _move_amount < 0.05:
@@ -349,6 +353,10 @@ func _update_move_dir(delta: float) -> void:
 	# flipping to the new surface's own idea of "up".
 	if _ref_fwd.dot(ideal) > -0.35:
 		_ref_fwd = MathNoise.tangent(_ref_fwd.lerp(ideal, MathNoise.damp(12.0, delta)), up, ideal)
+	elif _level_time > LEVEL_SETTLE:
+		# Back on level ground the camera decides again, or the stick would stay
+		# reversed until it is let go.
+		_ref_fwd = _turn_toward(_ref_fwd, ideal, 9.0, delta)
 	var right: Vector3 = _ref_fwd.cross(up)
 	if right.dot(cam_right) < -0.2:
 		right = -right

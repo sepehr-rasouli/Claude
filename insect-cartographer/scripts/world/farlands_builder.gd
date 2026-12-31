@@ -225,7 +225,7 @@ func _build_sandpit() -> void:
 	var pail: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_lathe(pail, PackedVector2Array([Vector2(0.0, -22.0), Vector2(15.0, -22.0), Vector2(20.0, 20.0), Vector2(22.0, 21.0), Vector2(22.0, 23.0), Vector2(18.8, 23.0), Vector2(14.0, -20.6), Vector2(0.0, -20.6)]), 30, red.darkened(0.15), red)
 	_solid(pail, "ToyBucket", GameConfig.SurfaceType.TERRACOTTA, lying, _gloss)
-	points["bucket"] = lying * Vector3(0.0, -12.0, 0.0)
+	points["bucket"] = lying * Vector3(0.0, -8.0, 0.0) + Vector3.DOWN * 14.6
 	var stick: Vector3 = _at(ground.x + 34.0, ground.z + 4.0, -4.0)
 	var lean: Vector3 = Vector3(0.24, 1.0, -0.12).normalized()
 	MeshUtils.add_tube(toys, PackedVector3Array([stick + lean * 14.0, stick + lean * 60.0]), PackedFloat32Array([2.4, 2.4]), 10, Color("3f6fc0"), Color("4f86d8"))
@@ -310,7 +310,9 @@ func _build_teacup() -> void:
 	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	clear.roughness = 0.04
 	var water: StaticBody3D = _solid(tea, "Tea", GameConfig.SurfaceType.DAMP_MOSS, Transform3D(Basis.IDENTITY, ground + Vector3.UP * TEA_LEVEL), clear)
-	(water.get_node(^"Mesh") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sheet: MeshInstance3D = water.get_node(^"Mesh") as MeshInstance3D
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.name = &"GroundTea"
 	var raft: MeshUtils.Soup = MeshUtils.Soup.new()
 	OutlandsBuilder.add_pad(raft, 7.0)
 	_solid(raft, "TeaLeaf", GameConfig.SurfaceType.WET_GRASS, Transform3D(Basis.IDENTITY, ground + Vector3(-8.0, TEA_LEVEL + 0.2, 6.0)), null, 200.0)

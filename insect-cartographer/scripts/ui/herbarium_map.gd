@@ -612,7 +612,8 @@ func _draw_mark(mark: Dictionary) -> void:
 			return
 	_page.draw_circle(at, 7.0, UiKit.CREAM)
 	_page.draw_circle(at, 5.0, tint)
-	if not str(mark["text"]).is_empty():
+	# The whole page has no room for names.
+	if _zoom > 0 and not str(mark["text"]).is_empty():
 		_page.draw_string(UiKit.serif(), at + Vector2(9.0, 5.0), mark["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.INK)
 
 

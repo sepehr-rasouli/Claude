@@ -32,7 +32,7 @@ const CHESTS: Array[Dictionary] = [
 	{"on": "boot_toe", "ink": 30}, {"on": "sugar_top", "ink": 25},
 ]
 
-const WISPS: Array[Vector2] = [Vector2(250.0, 20.0), Vector2(150.0, 240.0), Vector2(-40.0, 262.0), Vector2(-250.0, 330.0),
+const WISPS: Array[Vector2] = [Vector2(250.0, 20.0), Vector2(150.0, 240.0), Vector2(-40.0, 262.0), Vector2(-150.0, 302.0),
 	Vector2(-300.0, -60.0), Vector2(-200.0, -330.0), Vector2(40.0, -262.0), Vector2(260.0, -400.0)]
 const WISP_HOPS: int = 5
 const WISP_STEP: float = 17.0
