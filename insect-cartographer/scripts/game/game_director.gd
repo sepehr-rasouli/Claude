@@ -1,7 +1,7 @@
 class_name GameDirector
 extends Node3D
 ## Runs the game on top of the lawn: ink, hearts, quests, the field guide,
-## upgrades, charms, feats, dangers and the crossing to the Great Table. The world
+## upgrades, charms, friendships, ranks, feats, dangers and the crossing to the Great Table. The world
 ## node owns the scenery; everything that counts or rewards lives here.
 
 signal progress_changed
@@ -26,6 +26,15 @@ const SLEEP_RADIUS: float = 125.0
 const SHADOW_RADIUS: float = 52.0
 const REGION_RADIUS: float = 58.0
 const PUFF_REACH: float = 18.0
+const CONFETTI: Array[Color] = [Color("ffd257"), Color("f08ab8"), Color("6fd0ff"), Color("9fe07a"), Color("ff9a4a"), Color("fff6e0")]
+## Seconds to reach the next bead of a streak.
+const COMBO_SECONDS: float = 7.0
+## Beads in a row for double, triple and quadruple ink.
+const COMBO_STEPS: Array[int] = [5, 12, 24]
+# A pentatonic run, so a streak climbs like a tune.
+const COMBO_NOTES: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+const CHATTER_RADIUS: float = 15.0
+const CHATTER_WAIT: float = 26.0
 const LOOKOUT_REVEAL: float = 135.0
 const COMPASS_REACH: float = 260.0
 const PIN_REACH: float = 12.0
@@ -45,6 +54,10 @@ var board: NoticeBoard
 var wilds: OpenWorld
 var events: RoamingEvents
 var cricket: CricketMount
+var trinkets: TrinketField
+var sparkles: Sparkles
+## Beads picked up in a row, each within a few seconds of the last.
+var combo: int = 0
 var on_the_gap: bool = false
 
 var _world: DioramaBuilder
@@ -69,6 +82,10 @@ var _frog_told: bool = false
 var _puff: MeshInstance3D
 var _puff_age: float = 9.0
 var _bodies: Array[Node3D] = []
+var _combo_left: float = 0.0
+var _speaker: String = ""
+var _chatter: Dictionary[String, float] = {}
+var _chatter_wait: float = 0.0
 
 
 ## The page about the Great Table, charted like any landmark.
@@ -122,6 +139,14 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	add_child(cricket)
 	cricket.setup(_player, world.sample_height)
 	_limit_sight(cricket, 160.0)
+	trinkets = TrinketField.new()
+	trinkets.name = "Trinkets"
+	add_child(trinkets)
+	trinkets.setup(world, clearings)
+	trinkets.wash_up(int(_game["day"]))
+	sparkles = Sparkles.new()
+	sparkles.name = "Sparkles"
+	add_child(sparkles)
 	_build_people()
 	_build_creatures()
 	_bodies.append_array(npcs.values())
@@ -151,11 +176,14 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	_wire()
 	_wire_outlands()
 	_wire_wilds()
+	_wire_friends()
 	hearts = clampi(int(_game["hearts"]), 1, max_hearts())
 	items.set_larva_home(npcs["dot"].position)
 	_sync_quests()
 	board.grow(_done_count())
 	apply_paint()
+	_player.wear(_game["hat"])
+	_check_rank(true)
 	max_stat("outer", _count_places(1))
 	max_stat("far", _count_places(2))
 	on_mood(world.weather.get_mood(), true)
@@ -231,6 +259,15 @@ func _wire_outlands() -> void:
 		progress_changed.emit())
 
 
+func _wire_friends() -> void:
+	trinkets.found.connect(func(kind: String, at: Vector3) -> void:
+		gain_trinket(kind)
+		sparkles.burst(at, [FriendData.get_trinket(kind)["color"], Color.WHITE], 14)
+		ProceduralAudio.play_sfx("curio_chime", 1.3, -6.0))
+	for id: String in npcs:
+		npcs[id].greeted.connect(_on_greeted)
+
+
 func _wire_wilds() -> void:
 	wilds.picked.connect(_on_picked)
 	wilds.camp_pitched.connect(func(index: int) -> void:
@@ -269,6 +306,8 @@ func _wire_wilds() -> void:
 	events.rewarded.connect(func(title: String, amount: int) -> void:
 		add_ink(amount)
 		add_stat("events", 1.0)
+		gain_trinket(FriendData.TRINKETS[randi() % FriendData.TRINKETS.size()]["id"])
+		celebrate(24)
 		ProceduralAudio.play_sfx("quest", 1.2, -5.0)
 		_hud.queue_toast(title + ": well done", "+%d ink" % amount))
 	events.faded.connect(func(title: String, text: String) -> void: _hud.queue_toast(title, text))
@@ -298,6 +337,8 @@ func open_chest(index: int) -> void:
 	max_stat("chests", _count_flags("chest_"))
 	var chest: Dictionary = GardenData.CHESTS[index]
 	add_ink(chest["ink"])
+	sparkles.burst(wilds.get_chest(index) + Vector3.UP * 2.0, CONFETTI, 30)
+	gain_trinket(FriendData.TRINKETS[index % FriendData.TRINKETS.size()]["id"])
 	ProceduralAudio.play_sfx("landmark_chime", 1.2, -5.0)
 	if chest.has("charm"):
 		gain_charm(chest["charm"])
@@ -384,6 +425,11 @@ func _physics_process(delta: float) -> void:
 	if on_the_gap:
 		_tick_gap(delta)
 	_tick_puff(delta)
+	_tick_chatter(delta)
+	if combo > 0:
+		_combo_left -= delta
+		if _combo_left <= 0.0:
+			combo = 0
 	pond.peaceful = bool(SaveManager.get_setting("peaceful", false))
 	hazards.bird_enabled = quest_state("first_ink") == Quest.DONE and not bool(SaveManager.get_setting("peaceful", false)) and not is_at_camp()
 	trials.enabled = not on_the_gap
@@ -394,7 +440,8 @@ func _physics_process(delta: float) -> void:
 		"clock": trials.clock, "course": trials.get_course_name(), "rings": trials.get_progress(),
 		"glow": items.glow, "larvae": items.following, "pollen": items.pollen >= 0, "eye": _eye_targets(),
 		"talk": get_talk_title(), "event": _event_state(), "ride": cricket.unlocked and not on_the_gap, "riding": _player.mounted,
-		"compass": _compass_marks(),
+		"compass": _compass_marks(), "combo": combo, "combo_left": _combo_left / COMBO_SECONDS, "worth": combo_worth(),
+		"rank": int(_game["rank"]), "rank_share": FriendData.rank_share(int(_game["earned"])),
 	})
 
 
@@ -556,6 +603,7 @@ func on_mood(mood: int, instant: bool) -> void:
 		items.respawn_beads()
 		games.respawn_snacks()
 		if not instant:
+			_start_day()
 			board.pin_new_jobs(bool(SaveManager.get_setting("peaceful", false)))
 			_hud.queue_toast("Three new jobs", "Pinned to the notice board at camp")
 	if not instant:
@@ -642,19 +690,22 @@ func _offer_rest() -> void:
 func talk(id: String) -> void:
 	var npc: LawnNpc = npcs[id]
 	npc.speak()
-	ProceduralAudio.play_sfx("talk", 0.8 + 0.09 * float(npcs.keys().find(id)), -8.0)
+	_speaker = id
 	if id == "marigold" and on_the_gap:
 		_offer_descent(npc)
 		return
 	var quest: Dictionary = _quest_for(id)
 	if quest.is_empty():
 		if id == "tansy":
+			_befriend(id, FriendData.CHAT_POINTS, "chatted")
 			_offer_wares(npc)
 			return
 		if id == "marigold" and quest_state("great_gap") != Quest.UNSEEN:
+			_befriend(id, FriendData.CHAT_POINTS, "chatted")
 			_offer_ascent(npc)
 			return
-		_say(npc, [_idle(id)])
+		_befriend(id, FriendData.CHAT_POINTS, "chatted")
+		_offer_gifts(npc, _idle(id))
 		return
 	match quest_state(quest["id"]):
 		Quest.UNSEEN:
@@ -664,12 +715,239 @@ func talk(id: String) -> void:
 				items.give_glow()
 				_say(npc, ["Here, take the glow again. Five stalks, and mind the clock."])
 			else:
-				_say(npc, [str(quest["task"]) + "."])
+				_offer_gifts(npc, str(quest["task"]) + ".")
 		Quest.READY:
 			_say(npc, quest["done"], func() -> void: complete(quest["id"]))
 
 
+# Small talk. With a trinket in the bag, one of them can be given away.
+func _offer_gifts(npc: LawnNpc, line: String) -> void:
+	var id: String = npc.npc_id
+	_speaker = id
+	var held: Array[String] = _gifts_for(id)
+	if held.is_empty():
+		_say(npc, [line])
+		return
+	var choices: Array[String] = []
+	for kind: String in held:
+		choices.append("Give %s" % FriendData.get_trinket(kind)["name"])
+	choices.append("Just hello")
+	dialogue_requested.emit(npc.display_name, npc.accent, [line] as Array[String], choices, func(index: int) -> void:
+		if index >= 0 and index < held.size():
+			give(id, held[index]))
+
+
+# Up to three kinds to offer, none after today's gift. Known favourites come
+# first.
+func _gifts_for(id: String) -> Array[String]:
+	var out: Array[String] = []
+	if (_game["gifted"] as Array).has(id):
+		return out
+	for trinket: Dictionary in FriendData.TRINKETS:
+		if trinket_count(trinket["id"]) > 0:
+			out.append(trinket["id"])
+	if friend_hearts(id) >= 1:
+		out.sort_custom(func(a: String, b: String) -> bool: return FriendData.gift_points(id, a) > FriendData.gift_points(id, b))
+	return out.slice(0, 3)
+
+
+func give(id: String, kind: String) -> void:
+	if trinket_count(kind) <= 0 or (_game["gifted"] as Array).has(id):
+		return
+	(_game["trinkets"] as Dictionary)[kind] = trinket_count(kind) - 1
+	add_stat("gifts", 1.0)
+	var points: int = FriendData.gift_points(id, kind)
+	var npc: LawnNpc = npcs[id]
+	npc.speak()
+	_speaker = id
+	npc.emote("\u2665" if points >= 3 else "\u266a", Color("ff6a7a") if points >= 3 else Color("ffd766"), 3.0)
+	sparkles.burst(npc.global_position + Vector3.UP * 5.0, [Color("ff6a7a"), Color("ffc0c8"), Color("fff0f0")], 12 * points / 2)
+	ProceduralAudio.play_sfx("heal", 1.1, -6.0)
+	var reply: String = {5: str(FriendData.FRIENDS[id]["thanks"]), 3: "Oh, I like this. Good eye.", 2: "For me? That is kind."}[points]
+	_say(npc, [reply], func() -> void: _befriend(id, points, "gifted"))
+
+
+## Hearts with a character, 0 to 5.
+func friend_hearts(id: String) -> int:
+	return FriendData.hearts_for(friend_points(id))
+
+
+func friend_points(id: String) -> int:
+	return int((_game["friends"] as Dictionary).get(id, 0))
+
+
+# `once` names the list that keeps this to one time a day.
+func _befriend(id: String, points: int, once: String = "") -> void:
+	if not once.is_empty():
+		if (_game[once] as Array).has(id):
+			return
+		(_game[once] as Array).append(id)
+	var before: int = friend_hearts(id)
+	(_game["friends"] as Dictionary)[id] = friend_points(id) + points
+	SaveManager.touch()
+	var now: int = friend_hearts(id)
+	if now <= before:
+		return
+	var friend: String = npcs[id].display_name
+	npcs[id].emote("\u2665", Color("ff6a7a"), 3.0)
+	sparkles.burst(npcs[id].global_position + Vector3.UP * 5.0, [Color("ff6a7a"), Color("ffc0c8"), Color("ffd257")], 30)
+	add_ink(FriendData.HEART_INK * now)
+	ProceduralAudio.play_sfx("quest", 1.2, -5.0)
+	var best: int = 0
+	for other: String in npcs:
+		best += int(friend_hearts(other) >= FriendData.HEARTS.size())
+	max_stat("friends", best)
+	if now >= FriendData.HEARTS.size():
+		_hud.show_toast("%s is a friend for life" % friend, "They gave you something of theirs to wear", 5.0)
+		gain_hat(id)
+	else:
+		_hud.queue_toast("%s  %s" % [friend, "\u2665".repeat(now)], ["", "You are getting on well", "They have more to tell you now", "They have more to tell you now", "They have more to tell you now"][now])
+
+
+func trinket_count(kind: String) -> int:
+	return int((_game["trinkets"] as Dictionary).get(kind, 0))
+
+
+func gain_trinket(kind: String) -> void:
+	(_game["trinkets"] as Dictionary)[kind] = trinket_count(kind) + 1
+	add_stat("trinkets", 1.0)
+	var name_of: String = FriendData.get_trinket(kind)["name"]
+	_hud.queue_toast(name_of[0].to_upper() + name_of.substr(1), "Someone would like this")
+	SaveManager.touch()
+
+
+# Dawn: everyone has slept, and the grass is full of finds again.
+func _start_day() -> void:
+	_game["day"] = int(_game["day"]) + 1
+	(_game["chatted"] as Array).clear()
+	(_game["gifted"] as Array).clear()
+	trinkets.wash_up(int(_game["day"]))
+	SaveManager.touch()
+
+
+# --- Voices ----------------------------------------------------------------
+
+func on_spoke(strength: float) -> void:
+	if npcs.has(_speaker):
+		npcs[_speaker].pulse(strength)
+
+
+func on_talk_over() -> void:
+	if npcs.has(_speaker):
+		npcs[_speaker].fall_silent()
+	_speaker = ""
+
+
+func _on_greeted(id: String) -> void:
+	ProceduralAudio.voices.prepare(id)
+	if on_the_gap or _fainting >= 0.0 or not _speaker.is_empty():
+		return
+	ProceduralAudio.voices.babble(id, 2 + int(friend_hearts(id) >= 2), 3.0, -7.0)
+	npcs[id].emote("\u2665" if friend_hearts(id) >= 3 else "\u266a", Color("ff8a9a") if friend_hearts(id) >= 3 else Color("fff0c0"))
+
+
+# Plants, stones and lost buttons keep quiet.
+static func _has_voice(id: String) -> bool:
+	return str(GuideData.get_entry(id).get("move", "still")) != "still" or VoiceData.VOICES.has(id) or id == "antlion"
+
+
+# Creatures mutter when the beetle comes near, each in its own way.
+func _tick_chatter(delta: float) -> void:
+	_chatter_wait -= delta
+	if _chatter_wait > 0.0 or on_the_gap:
+		return
+	_chatter_wait = 0.3
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	for id: String in critters:
+		var critter: Critter = critters[id]
+		var gap: float = critter.global_position.distance_to(_player.global_position)
+		if gap > CHATTER_RADIUS or not critter.is_present() or not _has_voice(id) or now < _chatter.get(id, 0.0):
+			continue
+		_chatter[id] = now + CHATTER_WAIT
+		_chatter_wait = 1.4
+		ProceduralAudio.voices.babble(id, 2 + randi() % 3, randf_range(-2.0, 5.0), lerpf(-8.0, -17.0, gap / CHATTER_RADIUS))
+		return
+
+
+# --- Streaks, ranks and hats -----------------------------------------------
+
+## How many times its ink a bead is worth right now.
+func combo_worth() -> int:
+	var out: int = 1
+	for step: int in COMBO_STEPS:
+		out += int(combo >= step)
+	return out
+
+
+func _on_bead(at: Vector3) -> void:
+	combo += 1
+	_combo_left = COMBO_SECONDS
+	max_stat("combo", float(combo))
+	add_ink((5 if wears("crumb") else 3) * combo_worth(), false)
+	add_stat("beads", 1.0)
+	var note: int = COMBO_NOTES[mini(combo - 1, COMBO_NOTES.size() - 1)]
+	ProceduralAudio.play_sfx("coin", 0.8 * pow(2.0, float(note) / 12.0), -7.0)
+	sparkles.burst(at, [Color("ffd257"), Color("8fd8ff"), Color("ff9ac0")], 5 + 2 * combo_worth(), 15.0)
+	if combo in COMBO_STEPS:
+		ProceduralAudio.play_sfx("quest", 1.0 + 0.15 * float(combo_worth()), -8.0)
+
+
+func celebrate(count: int) -> void:
+	sparkles.burst(_player.global_position + Vector3.UP * 2.0, CONFETTI, count, 30.0)
+
+
+# Ranks follow the ink ever earned, so nothing spent is lost.
+func _check_rank(quiet: bool = false) -> void:
+	var rank: int = FriendData.rank_for(int(_game["earned"]))
+	var before: int = int(_game["rank"])
+	if rank <= before:
+		return
+	_game["rank"] = rank
+	for hat: Dictionary in FriendData.HATS:
+		if hat.has("rank") and int(hat["rank"]) <= rank:
+			gain_hat(hat["id"], quiet or before == 0)
+	if quiet or before == 0 or sparkles == null:
+		# A garden saved before ranks existed gets them all at once.
+		if rank > 1:
+			_hud.queue_toast("Rank %d: %s" % [rank, FriendData.RANKS[rank - 1]["title"]], "New things to wear are in your journal")
+		return
+	var news: String = "+%d ink" % FriendData.RANK_INK
+	for hat: Dictionary in FriendData.HATS:
+		if int(hat.get("rank", 0)) == rank:
+			news += ", and a new thing to wear: " + str(hat["name"]).to_lower()
+	if rank == FriendData.CHARM_RANK:
+		news += ", and room for a third charm"
+	ProceduralAudio.play_sfx("landmark_chime", 0.84, -3.0)
+	celebrate(60)
+	_hud.show_toast("Rank %d: %s" % [rank, FriendData.RANKS[rank - 1]["title"]], news, 5.0)
+	add_ink(FriendData.RANK_INK)
+
+
+func most_worn() -> int:
+	return GardenData.WORN + int(int(_game["rank"]) >= FriendData.CHARM_RANK)
+
+
+func gain_hat(id: String, quiet: bool = true) -> void:
+	if (_game["hats"] as Array).has(id):
+		return
+	(_game["hats"] as Array).append(id)
+	SaveManager.touch()
+	if not quiet:
+		_hud.queue_toast(FriendData.get_hat(id)["name"], "Try it on in your journal")
+
+
+func put_on(id: String) -> void:
+	if not id.is_empty() and not (_game["hats"] as Array).has(id):
+		return
+	_game["hat"] = "" if _game["hat"] == id else id
+	_player.wear(_game["hat"])
+	ProceduralAudio.play_sfx("ui_tick", 1.2, -8.0)
+	ProceduralAudio.voices.babble("beetle", 2, 4.0, -4.0)
+	SaveManager.touch()
+
+
 func _say(npc: LawnNpc, lines: Array, then: Callable = Callable()) -> void:
+	_speaker = npc.npc_id
 	var spoken: Array[String] = []
 	spoken.assign(lines)
 	dialogue_requested.emit(npc.display_name, npc.accent, spoken, [] as Array[String], func(_index: int) -> void:
@@ -682,7 +960,11 @@ func _idle(id: String) -> String:
 		var missing: int = _favours_needed()
 		if missing > 0 and quest_state("field_guide") == Quest.DONE:
 			return "One page left, and it is a brave one. Help %d more of our neighbours first. You will need the practice." % missing
-	var lines: Array = QuestData.get_npc(id)["idle"]
+	var lines: Array = (QuestData.get_npc(id)["idle"] as Array).duplicate()
+	# Friends hear more. The newest secret comes first.
+	var secrets: Array = FriendData.FRIENDS[id]["lines"]
+	for i: int in clampi(friend_hearts(id) - 1, 0, secrets.size()):
+		lines.push_front(secrets[i])
 	var index: int = _idle_line.get(id, 0)
 	_idle_line[id] = index + 1
 	return lines[index % lines.size()]
@@ -804,6 +1086,8 @@ func complete(id: String) -> void:
 	var quest: Dictionary = QuestData.get_quest(id)
 	add_ink(quest["ink"])
 	ProceduralAudio.play_sfx("landmark_chime", 1.12, -5.0)
+	celebrate(40)
+	_befriend(quest["npc"], FriendData.FAVOUR_POINTS)
 	_hud.queue_toast("Favour done: " + str(quest["title"]), "+%d ink" % int(quest["ink"]))
 	if _game["tracked"] == id:
 		_game["tracked"] = ""
@@ -909,7 +1193,7 @@ func _goal_spot(goal: String) -> Vector3:
 	return best
 
 
-# Unsketched things the Keen eye upgrade can point out.
+# Unsketched things and trinkets the Keen eye upgrade can point out.
 func _eye_targets() -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	var reach: float = [0.0, 35.0, 60.0, 100.0][upgrade_level("eye")]
@@ -919,6 +1203,7 @@ func _eye_targets() -> PackedVector3Array:
 		var critter: Critter = critters[id]
 		if not critter.is_discovered() and critter.is_present() and _player.global_position.distance_to(critter.global_position) < reach:
 			out.append(critter.global_position + Vector3.UP * 3.0)
+	out.append_array(trinkets.near(_player.global_position, reach))
 	return out
 
 
@@ -927,16 +1212,14 @@ func _eye_targets() -> PackedVector3Array:
 func _on_collected(kind: String, index: int, _at: Vector3) -> void:
 	match kind:
 		"bead":
-			add_ink(5 if wears("crumb") else 3, false)
-			add_stat("beads", 1.0)
-			ProceduralAudio.play_sfx("coin", 1.0 + 0.09 * float(index % 4), -7.0)
+			_on_bead(_at)
 		"seed", "letter":
 			set_flag("%s_%d" % [kind, index])
 			ProceduralAudio.play_sfx("curio_chime", 1.0, -6.0)
 			notify(kind)
 		"larva":
 			_hud.queue_toast("A lost larva", "It follows you now. Lead it to Nurse Dot")
-			ProceduralAudio.play_sfx("talk", 1.7, -8.0)
+			ProceduralAudio.voices.babble("larva", 3, 4.0)
 		"larva_home":
 			set_flag("larva_%d" % index)
 			ProceduralAudio.play_sfx("curio_chime", 1.15, -6.0)
@@ -981,6 +1264,9 @@ func sketch(id: String) -> void:
 	add_ink(entry["ink"])
 	ProceduralAudio.play_sfx("curio_chime", 1.0, -4.0)
 	_hud.show_toast(entry["name"], entry["note"], 5.0)
+	if _has_voice(id):
+		ProceduralAudio.voices.babble(id, 4, 5.0)
+	celebrate(18)
 	max_stat("sketch", known.size())
 	_refresh_absolute()
 	_sync_quests()
@@ -998,6 +1284,7 @@ func add_ink(amount: int, loud: bool = true) -> void:
 	ink += amount
 	_game["ink"] = ink
 	_game["earned"] = int(_game["earned"]) + maxi(amount, 0)
+	_check_rank()
 	if loud and amount > 0:
 		_hud.pop_ink(amount)
 	SaveManager.touch()
@@ -1181,6 +1468,7 @@ func max_stat(id: String, value: float) -> void:
 			(_game["feats"] as Array).append(feat["id"])
 			add_ink(UpgradeData.FEAT_INK)
 			ProceduralAudio.play_sfx("quest", 1.5, -6.0)
+			celebrate(20)
 			_hud.queue_toast("Feat: " + str(feat["name"]), "+%d ink" % UpgradeData.FEAT_INK)
 
 
@@ -1261,7 +1549,7 @@ func gain_charm(id: String) -> void:
 	(_game["charms"] as Array).append(id)
 	var charm: Dictionary = GardenData.get_charm(id)
 	_hud.show_toast("A charm: " + str(charm["name"]), "%s. Worn from your journal" % charm["text"], 5.0)
-	if (_game["worn"] as Array).size() < GardenData.WORN:
+	if (_game["worn"] as Array).size() < most_worn():
 		wear(id)
 	SaveManager.touch()
 	progress_changed.emit()
@@ -1276,7 +1564,7 @@ func wear(id: String) -> void:
 		worn.erase(id)
 	else:
 		worn.append(id)
-		if worn.size() > GardenData.WORN:
+		if worn.size() > most_worn():
 			worn.pop_front()
 	hearts = mini(hearts, max_hearts())
 	_game["hearts"] = hearts
@@ -1293,11 +1581,15 @@ func _offer_wares(npc: LawnNpc) -> void:
 			wares.append(charm["id"])
 			choices.append("%s, %d ink" % [charm["name"], int(charm["cost"])])
 	if wares.is_empty():
-		_say(npc, [_idle("tansy")])
+		_offer_gifts(npc, _idle("tansy"))
 		return
 	choices.append("Only looking")
-	var lines: Array[String] = ["Charms! Junk! Mostly charms! Everything in this pack fell off something bigger.", "You can wear two at a time. You have %d ink. What will it be?" % ink]
+	if not _gifts_for("tansy").is_empty():
+		choices.append("I have a gift")
+	var lines: Array[String] = ["Charms! Junk! Mostly charms! Everything in this pack fell off something bigger.", "You can only wear a few at a time. You have %d ink. What will it be?" % ink]
 	dialogue_requested.emit(npc.display_name, npc.accent, lines, choices, func(index: int) -> void:
+		if index == wares.size() + 1:
+			_offer_gifts(npc, "A gift? In MY direction?")
 		if index < 0 or index >= wares.size():
 			return
 		buy_charm(wares[index]))
@@ -1472,8 +1764,12 @@ func _build_table_setting(edge: Vector3) -> void:
 func _offer_ascent(npc: LawnNpc) -> void:
 	var lines: Array[String] = ["Up? UP? I know exactly how far up! Hold on to my fuzz.", "From the spout, string a line to the table. When the wind roars, stop and hold still."]
 	var choices: Array[String] = ["Carry me to the spout", "Not yet"]
+	if not _gifts_for("marigold").is_empty():
+		choices.append("I have a gift")
 	dialogue_requested.emit(npc.display_name, npc.accent, lines, choices, func(index: int) -> void:
-		if index == 0:
+		if index == 2:
+			_offer_gifts(npc, "For me? For ME?")
+		elif index == 0:
 			start_gap())
 
 

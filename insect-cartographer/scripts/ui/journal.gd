@@ -5,7 +5,7 @@ extends CanvasLayer
 
 signal closed
 
-const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats", "Hazel", "Charms"]
+const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats", "Hazel", "Charms", "Friends", "Outfits"]
 
 var _director: GameDirector
 var _root: Control
@@ -91,6 +91,10 @@ func _refresh() -> void:
 			_fill_pages()
 		5:
 			_fill_charms()
+		6:
+			_fill_friends()
+		7:
+			_fill_outfits()
 
 
 # --- Tabs ------------------------------------------------------------------
@@ -271,7 +275,7 @@ func _fill_pages() -> void:
 
 
 func _fill_charms() -> void:
-	_note("Wear up to %d at a time. Some are hidden in the far garden, and Tansy the pedlar sells the rest by the great flower pot." % GardenData.WORN)
+	_note("Wear up to %d at a time. Some are hidden in the far garden, and Tansy the pedlar sells the rest by the great flower pot." % _director.most_worn())
 	for charm: Dictionary in GardenData.CHARMS:
 		var id: String = charm["id"]
 		if _director.owns_charm(id):
@@ -285,8 +289,52 @@ func _fill_charms() -> void:
 	for id: String in worn:
 		var charm: Dictionary = GardenData.get_charm(id)
 		_line(_detail, "%s: %s" % [charm["name"], str(charm["text"]).to_lower()], UiKit.INK)
-	for i: int in GardenData.WORN - worn.size():
+	for i: int in _director.most_worn() - worn.size():
 		_line(_detail, "An empty loop of thread", UiKit.INK_SOFT)
+
+
+func _fill_friends() -> void:
+	_note("A chat each day, a favour or a gift brings you closer. Friends have more to say, and a friend for life gives you something to wear.")
+	for npc: Dictionary in QuestData.NPCS:
+		var id: String = npc["id"]
+		if _director.friend_points(id) <= 0:
+			continue
+		var hearts: int = _director.friend_hearts(id)
+		var likes: Dictionary = FriendData.FRIENDS[id]
+		var text: String = "Likes: ?"
+		if hearts >= 3:
+			text = "Loves a %s, likes a %s" % [FriendData.get_trinket(likes["loves"])["name"], FriendData.get_trinket(likes["likes"])["name"]]
+		elif hearts >= 1:
+			text = "Likes a %s" % FriendData.get_trinket(likes["likes"])["name"]
+		if hearts < FriendData.HEARTS.size():
+			text += "\n%d of %d to the next heart" % [_director.friend_points(id), FriendData.HEARTS[hearts]]
+		_row(npc["name"], text, "\u2665".repeat(hearts) + "\u2661".repeat(FriendData.HEARTS.size() - hearts), false, Callable())
+	var known: int = _director.npcs.keys().filter(func(id: String) -> bool: return _director.friend_points(id) > 0).size()
+	_note("%d of %d neighbours met." % [known, QuestData.NPCS.size()])
+	_detail.add_child(UiKit.heading("Your trinkets", 24))
+	for trinket: Dictionary in FriendData.TRINKETS:
+		_line(_detail, "%d  %s" % [_director.trinket_count(trinket["id"]), trinket["name"]], UiKit.INK)
+	_line(_detail, "They wash up in the grass every dawn. Chests and passing events have them too. One gift a day for each friend.", UiKit.INK_SOFT)
+
+
+func _fill_outfits() -> void:
+	var owned: Array = SaveManager.get_game()["hats"]
+	_note("%d of %d things to wear. Some come with rank, the rest from friends for life." % [owned.size(), FriendData.HATS.size()])
+	for hat: Dictionary in FriendData.HATS:
+		var id: String = hat["id"]
+		if owned.has(id):
+			_row(hat["name"], "Earned at rank %d" % int(hat["rank"]) if hat.has("rank") else "From %s" % QuestData.get_npc(id)["name"], "Take off" if SaveManager.get_game()["hat"] == id else "Put on", true, func() -> void:
+				_director.put_on(id)
+				_refresh())
+		else:
+			_row("?", "Rank %d" % int(hat["rank"]) if hat.has("rank") else "%s has one like it" % QuestData.get_npc(id)["name"], "", false, Callable())
+	var game: Dictionary = SaveManager.get_game()
+	var rank: int = maxi(int(game["rank"]), 1)
+	_detail.add_child(UiKit.heading("Rank %d: %s" % [rank, FriendData.RANKS[rank - 1]["title"]], 24))
+	if rank < FriendData.RANKS.size():
+		_line(_detail, "%d of %d ink earned for the next rank" % [int(game["earned"]), int(FriendData.RANKS[rank]["ink"])], UiKit.INK)
+	for i: int in FriendData.RANKS.size():
+		_line(_detail, "%d  %s" % [i + 1, FriendData.RANKS[i]["title"]], UiKit.MOSS if i < rank else UiKit.INK_SOFT)
 
 
 # --- Pieces ----------------------------------------------------------------
@@ -366,7 +414,7 @@ func _build_ui() -> void:
 	for i: int in TABS.size():
 		var tab: Button = Button.new()
 		tab.text = TABS[i]
-		tab.custom_minimum_size = Vector2(116.0, 52.0)
+		tab.custom_minimum_size = Vector2(92.0, 52.0)
 		tab.pressed.connect(_show_tab.bind(i))
 		_tab_row.add_child(tab)
 	_ink = UiKit.heading("", 24)

@@ -129,6 +129,7 @@ func _build_ui() -> void:
 	_add_slider(column, "Music volume", "vol_music", 0.0, 1.0)
 	_add_slider(column, "Wind volume", "vol_ambience", 0.0, 1.0)
 	_add_slider(column, "Effects volume", "vol_sfx", 0.0, 1.0)
+	_add_slider(column, "Voices volume", "vol_voices", 0.0, 1.0)
 	_add_button(column, "Reset settings", reset_defaults)
 	_add_button(column, "Save and quit", func() -> void: quit_requested.emit())
 	_root.resized.connect(_layout)

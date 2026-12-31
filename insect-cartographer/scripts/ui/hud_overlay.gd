@@ -52,6 +52,8 @@ var _warning_left: float = 0.0
 var _hurt: float = 0.0
 var _ink_pop: float = 0.0
 var _ink_gain: int = 0
+var _combo_seen: int = 0
+var _combo_pop: float = 0.0
 var _fade_out: float = 0.0
 var _fade_span: float = 1.0
 var _time: float = 0.0
@@ -140,6 +142,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_warning_left = maxf(_warning_left - delta, 0.0)
 	_hurt = maxf(_hurt - delta * 1.4, 0.0)
+	_combo_pop = maxf(_combo_pop - delta * 5.0, 0.0)
 	_ink_pop = maxf(_ink_pop - delta, 0.0)
 	_fade_out = maxf(_fade_out - delta, 0.0)
 	for i: int in mini(_feed.size(), FEED_SHOWN):
@@ -276,6 +279,8 @@ func _draw_hud() -> void:
 			_draw_button(action)
 	_draw_prompt()
 	_draw_feed()
+	if not _game.is_empty() and int(_game["combo"]) >= 2:
+		_draw_combo()
 	_draw_toast()
 	_draw_warning()
 	_draw_trial()
@@ -306,6 +311,13 @@ func _draw_status() -> void:
 			_canvas.draw_string(UiKit.serif(), at + Vector2(246.0, 32.0 - (2.0 - _ink_pop) * 7.0), "+%d ink" % _ink_gain, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(UiKit.CREAM, minf(_ink_pop, 1.0)))
 		at.y += 34.0
 	_canvas.draw_string(UiKit.serif(), at + Vector2(18.0, 31.0), "%d of %d places" % [_found, _total] if full else "%d of %d charted" % [_found, _total], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.INK)
+	if full:
+		# Rank: a number, and how far the next one is.
+		var mark: String = "Rank %d" % int(_game["rank"])
+		var wide: float = _font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_canvas.draw_string(_font, at + Vector2(218.0 - wide, 30.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.INK_SOFT)
+		_canvas.draw_rect(Rect2(at + Vector2(18.0, 63.0), Vector2(200.0, 4.0)), Color(UiKit.INK, 0.14))
+		_canvas.draw_rect(Rect2(at + Vector2(18.0, 63.0), Vector2(200.0 * float(_game["rank_share"]), 4.0)), UiKit.MOSS)
 	if _silk == null:
 		return
 	var bar: Rect2 = Rect2(at + Vector2(18.0, 48.0), Vector2(200.0, 10.0))
@@ -485,6 +497,23 @@ func _draw_feed() -> void:
 		_canvas.draw_string(UiKit.serif(), at + Vector2(15.0, 27.0), note["title"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(UiKit.INK, show))
 		_canvas.draw_string(_font, at + Vector2(15.0, 48.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UiKit.INK_SOFT, show))
 		at.y += tall + 8.0
+
+
+# A bead streak: its count, what it is worth, and the time left in a ring.
+func _draw_combo() -> void:
+	var count: int = _game["combo"]
+	var worth: int = _game["worth"]
+	if count != _combo_seen:
+		_combo_seen = count
+		_combo_pop = 1.0
+	var at: Vector2 = Vector2(_canvas.size.x - _margins.z - 86.0, _margins.y + 146.0)
+	var tint: Color = [Color("ffd257"), Color("9fe07a"), Color("6fd0ff"), Color("ff8ac0")][worth - 1]
+	var r: float = 34.0 + 7.0 * _combo_pop
+	_canvas.draw_circle(at, r, Color(UiKit.INK, 0.55))
+	_canvas.draw_arc(at, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(_game["combo_left"]), 0.0, 1.0), 40, tint, 5.0, true)
+	_outlined(str(count), at + Vector2(0.0, 11.0), 30 + int(8.0 * _combo_pop))
+	if worth > 1:
+		_outlined("ink x%d" % worth, at + Vector2(0.0, r + 22.0), 20)
 
 
 func _draw_warning() -> void:

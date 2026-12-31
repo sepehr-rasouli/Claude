@@ -156,6 +156,8 @@ func _restore_progress() -> void:
 	director.setup(self, _clearings)
 	director.dialogue_requested.connect(_on_dialogue)
 	director.card_requested.connect(_on_card)
+	dialogue.spoke.connect(director.on_spoke)
+	dialogue.closed.connect(director.on_talk_over)
 	director.board_requested.connect(func() -> void:
 		journal.open_journal(0)
 		_sync_pause_state())

@@ -44,6 +44,10 @@ const FEATS: Array[Dictionary] = [
 	{"id": "wisper", "name": "Will o' the many", "text": "Catch 8 wisps", "stat": "wisps", "goal": 8},
 	{"id": "rider", "name": "Six more legs", "text": "Ride Pip for 4 metres", "stat": "ride", "goal": 4000},
 	{"id": "witness", "name": "Right place, right time", "text": "Follow 8 stray events to their end", "stat": "events", "goal": 8},
+	{"id": "streak", "name": "On a roll", "text": "Pick up 24 beads in one streak", "stat": "combo", "goal": 24},
+	{"id": "giver", "name": "Deep pockets", "text": "Give away 15 trinkets", "stat": "gifts", "goal": 15},
+	{"id": "beloved", "name": "A friend for life", "text": "Reach five hearts with someone", "stat": "friends", "goal": 1},
+	{"id": "adored", "name": "The whole garden", "text": "Reach five hearts with ten characters", "stat": "friends", "goal": 10},
 	{"id": "tallest", "name": "Taller than a gnome", "text": "Stand 160 mm above the ground", "stat": "height", "goal": 160},
 ]
 ## Shell colours: base, sheen and rim for the beetle's wing cases.

@@ -14,6 +14,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/checkpoint_b_test.
 godot --headless --fixed-fps 60 --path . --script res://tests/game_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/outlands_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/wilds_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/friends_test.gd
 godot --headless --path . --quit-after 180 res://scenes/main.tscn > /tmp/ic_run.log 2>&1
 grep -cE 'SCRIPT ERROR|^ERROR:|SHADER ERROR' /tmp/ic_gb.log /tmp/ic_run.log   # 0 and 0
 ```
@@ -29,6 +30,8 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - `scripts/data/quest_data.gd`, `guide_data.gd`, `upgrade_data.gd`, `page_data.gd`, `board_data.gd`, `lawn_layout.gd`: story, creatures, shop, notes, jobs and positions. Change content there first.
 - `scripts/world/outlands_builder.gd`: scenery of the six outer lands and named spots in `points`. Their games run in `scripts/game/pond_life.gd` and `outland_games.gd`.
 - `scripts/world/farlands_builder.gd`: scenery of the eight far places, also with named spots in `points`. `scripts/data/garden_data.gd` places camps, lookouts, chests, wisps and charms, and `scripts/game/open_world.gd` runs them. `roaming_events.gd` runs the passing events, `cricket_mount.gd` is Pip.
+- `scripts/data/voice_data.gd`: how each character and creature speaks, and how a line is read in syllables. `scripts/core/voice_box.gd` (reached as `ProceduralAudio.voices`) bakes and plays them. The dialogue box speaks in time with its letters.
+- `scripts/data/friend_data.gd`: friendship, trinkets, ranks and things to wear. `trinket_field.gd` and `sparkles.gd` are the finds and the confetti.
 - `scripts/creatures`: `Critter` and `JumpingSpider` extend `Sketchable`, as `LandmarkBeacon` does. Models come from `creature_meshes.gd`, face -Z and stand at y = 0.
 - `scripts/player`, `scripts/silk`, `scripts/ui`, `scripts/util`: as named.
 
@@ -44,6 +47,7 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - The world is 960 mm across. Changing `WORLD_HALF` or the map's `FOG_RES` needs an entry in `HerbariumMap.OLD_PAGES`, or saved maps are lost.
 - Heights, scatter blocks and map contours are computed on `WorkerThreadPool`. Code there must not touch nodes.
 - Small repeated things go through `ChunkedScatter`, which grows 80 mm blocks around the camera only, single small meshes get a `visibility_range_end`, and creatures sleep and lose their shadow with distance (`GameDirector._rest_far_things()`).
+- A new character needs an entry in `VoiceData.VOICES`, `FriendData.FRIENDS` and `FriendData.HATS`, and an accessory in `CreatureMeshes.add_accessory()`. Pass `worn` there to leave out parts that do not fit the beetle.
 - Moving solids carry the beetle with `BugController.ride(step)`.
 - No `GPUParticles3D`. Use pooled MultiMeshes.
 - HUD buttons read raw touches in `HudOverlay._input()`. Godot GUI buttons only follow the first finger, so do not swap them in.

@@ -626,7 +626,7 @@ func _apply_all_settings(settings: Dictionary) -> void:
 		silk.apply_settings(calm)
 	for beacon: LandmarkBeacon in _beacons:
 		beacon.set_reduced_motion(calm)
-	ProceduralAudio.apply_volumes(float(settings.get("vol_master", 1.0)), float(settings.get("vol_ambience", 1.0)), float(settings.get("vol_sfx", 1.0)), float(settings.get("vol_music", 1.0)))
+	ProceduralAudio.apply_volumes(float(settings.get("vol_master", 1.0)), float(settings.get("vol_ambience", 1.0)), float(settings.get("vol_sfx", 1.0)), float(settings.get("vol_music", 1.0)), float(settings.get("vol_voices", 1.0)))
 	var viewport: Viewport = get_viewport()
 	frame_keeper.apply(float(params["render_scale"]), int(settings.get("fps_cap", 60)), bool(settings.get("auto_resolution", true)))
 	hud.show_fps = bool(settings.get("show_fps", false))

@@ -18,6 +18,8 @@ const JOBS: Array[Dictionary] = [
 	{"id": "trial", "text": "Finish any ring trial", "stat": "races", "count": 1, "ink": 25},
 	{"id": "events", "text": "Follow one stray event to its end", "stat": "events", "count": 1, "ink": 30},
 	{"id": "clocks", "text": "Take off from 2 dandelion clocks", "stat": "clocks", "count": 2, "ink": 20},
+	{"id": "gifts", "text": "Give someone a trinket", "stat": "gifts", "count": 1, "ink": 20},
+	{"id": "trinkets", "text": "Find 3 trinkets in the grass", "stat": "trinkets", "count": 3, "ink": 20},
 	{"id": "bath", "text": "Soak in the Blue Teacup", "stat": "baths", "count": 1, "ink": 30},
 	{"id": "fool", "text": "Fool a hunter by keeping still", "stat": "fooled", "count": 1, "ink": 30},
 ]

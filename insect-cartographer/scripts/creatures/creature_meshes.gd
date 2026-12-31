@@ -152,7 +152,7 @@ static func build(id: String, parent: Node3D) -> void:
 
 
 ## Small props that tell characters apart from their wild cousins.
-static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void:
+static func add_accessory(npc_id: String, parent: Node3D, accent: Color, worn: bool = false) -> void:
 	_materials()
 	var soup: MeshUtils.Soup = MeshUtils.Soup.new()
 	match npc_id:
@@ -160,7 +160,7 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void
 			# Reading glasses on the eye stalks, and a rolled map on the shell.
 			for side: float in [-1.0, 1.0]:
 				ring(soup, Vector3(side * 0.55, 3.55, -3.45), 0.42, 0.07, Color("c69338"))
-			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-1.7, 5.3, 0.8), Vector3(1.9, 5.3, 0.8)]), PackedFloat32Array([0.45, 0.45]), 9, UiKit.PAPER, UiKit.PAPER_DARK)
+			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-1.7, 4.55, 0.8), Vector3(1.9, 4.55, 0.8)]), PackedFloat32Array([0.45, 0.45]), 9, UiKit.PAPER, UiKit.PAPER_DARK)
 		"tik":
 			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(1.0, 2.05), Vector2(0.95, 2.15), Vector2(0.62, 2.65), Vector2(0.0, 2.85)]), 14, accent.darkened(0.1), accent, Vector3(0.0, 0.0, -1.75))
 		"marigold":
@@ -169,7 +169,7 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void
 				ball(soup, Vector3(cos(angle) * 0.45, 3.35, -2.0 + sin(angle) * 0.45), Vector3.ONE * 0.24, Color("fff2d0"), 7, 4)
 			ball(soup, Vector3(0.0, 3.4, -2.0), Vector3.ONE * 0.26, accent, 8, 5)
 		"luma":
-			ring(soup, Vector3(0.0, 1.75, -1.3), 0.52, 0.12, Color("b34a4a"))
+			ring(soup, Vector3(0.0, 1.38, -1.75), 0.52, 0.12, Color("b34a4a"))
 		"chirr":
 			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.35, 1.2, -0.6)), Vector3(0.7, 0.12, 1.7), Color("a86a35"))
 			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(1.0, 1.35, -1.9), Vector3(1.7, 1.35, 0.7)]), PackedFloat32Array([0.05, 0.05]), 5, UiKit.CREAM, UiKit.CREAM)
@@ -181,7 +181,8 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void
 			MeshUtils.add_box(soup, Transform3D(Basis.IDENTITY, Vector3(0.0, 2.05, -2.25)), Vector3(0.45, 0.14, 0.1), accent)
 			MeshUtils.add_box(soup, Transform3D(Basis.IDENTITY, Vector3(0.0, 2.05, -2.25)), Vector3(0.14, 0.45, 0.1), accent)
 		"weft":
-			ring(soup, Vector3(0.45, 1.25, -2.45), 0.4, 0.06, Color("c69338"))
+			if not worn:
+				ring(soup, Vector3(0.45, 1.25, -2.45), 0.4, 0.06, Color("c69338"))
 			MeshUtils.add_box(soup, Transform3D(Basis.IDENTITY, Vector3(0.0, 2.25, -1.7)), Vector3(1.5, 0.1, 1.5), Color("3b3550"))
 		"skim":
 			# A captain's hat, two sizes too big.
@@ -197,17 +198,19 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void
 			MeshUtils.add_box(soup, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.9, -1.5)), Vector3(1.5, 0.16, 0.5), accent)
 			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.BACK, 0.4), Vector3(1.0, 2.1, -1.3)), Vector3(0.7, 0.12, 0.3), accent)
 		"folio":
-			ring(soup, Vector3(0.3, 0.98, -2.42), 0.24, 0.05, Color("c69338"))
-			ring(soup, Vector3(-0.3, 0.98, -2.42), 0.24, 0.05, Color("c69338"))
+			for side: float in ([] if worn else [-1.0, 1.0]):
+				ring(soup, Vector3(0.3 * side, 0.98, -2.42), 0.24, 0.05, Color("c69338"))
 			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.0, 1.28, 0.4)), Vector3(1.1, 0.34, 1.4), Color("7a3b3b"))
 			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.0, 1.58, 0.45)), Vector3(1.0, 0.28, 1.3), Color("3b5a7a"))
 		"hobb":
 			# A top hat and a chain of office.
 			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(0.8, 1.45), Vector2(0.78, 1.55), Vector2(0.46, 1.58), Vector2(0.52, 2.6), Vector2(0.0, 2.65)]), 16, Color("26272e"), Color("3a3c48"), Vector3(0.0, 0.0, -1.9))
-			ring(soup, Vector3(0.0, 0.75, -2.35), 0.5, 0.09, Color("e0b84a"))
+			if not worn:
+				ring(soup, Vector3(0.0, 0.75, -2.35), 0.5, 0.09, Color("e0b84a"))
 		"fitch":
 			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(1.25, 2.4), Vector2(1.2, 2.5), Vector2(0.55, 2.55), Vector2(0.45, 3.1), Vector2(0.0, 3.2)]), 16, Color("c9a25a"), Color("e8cc8a"), Vector3(0.0, 0.0, -2.1))
-			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-0.7, 1.4, -1.5), Vector3(0.0, 1.0, -1.8), Vector3(0.7, 1.4, -1.5)]), PackedFloat32Array([0.16, 0.2, 0.16]), 6, accent, accent)
+			if not worn:
+				MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-0.7, 1.4, -1.5), Vector3(0.0, 1.0, -1.8), Vector3(0.7, 1.4, -1.5)]), PackedFloat32Array([0.16, 0.2, 0.16]), 6, accent, accent)
 		"graphite":
 			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(0.6, 2.9, -1.0), Vector3(1.0, 3.0, 2.0)]), PackedFloat32Array([0.22, 0.22]), 6, accent, accent)
 			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(0.6, 2.9, -1.0), Vector3(0.52, 2.88, -1.6)]), PackedFloat32Array([0.22, 0.04]), 6, Color("e8cfa0"), Color("2a2a2e"))
@@ -222,11 +225,11 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color) -> void
 			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(0.62, 1.55), Vector2(0.4, 2.0), Vector2(0.12, 2.9), Vector2(0.0, 3.0)]), 12, accent.darkened(0.3), accent, Vector3(0.0, 0.0, -1.5))
 		"tansy":
 			# A pedlar's pack, taller than the shell it sits on.
-			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.0, 5.6, 1.0)), Vector3(2.8, 1.9, 2.2), Color("8a5a3a"))
-			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, -0.25), Vector3(0.1, 7.1, 1.0)), Vector3(2.1, 1.2, 1.8), accent)
-			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-1.9, 6.7, 1.0), Vector3(1.9, 6.7, 1.0)]), PackedFloat32Array([0.42, 0.42]), 8, Color("d8cbb0"), Color("b8a888"))
-			for side: float in [-1.0, 1.0]:
-				ball(soup, Vector3(1.6 * side, 5.0, -0.4), Vector3.ONE * 0.4, Color("e0b84a"), 8, 5)
+			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.0, 4.9, 1.0)), Vector3(2.8, 1.9, 2.2), Color("8a5a3a"))
+			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, -0.25), Vector3(0.1, 6.4, 1.0)), Vector3(2.1, 1.2, 1.8), accent)
+			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-1.9, 6.0, 1.0), Vector3(1.9, 6.0, 1.0)]), PackedFloat32Array([0.42, 0.42]), 8, Color("d8cbb0"), Color("b8a888"))
+			for side: float in ([] if worn else [-1.0, 1.0]):
+				ball(soup, Vector3(1.6 * side, 4.3, -0.2), Vector3.ONE * 0.4, Color("e0b84a"), 8, 5)
 	if not soup.verts.is_empty():
 		MeshUtils.add_mesh_instance(parent, soup.to_mesh(), _body_material, "Accessory")
 
@@ -946,3 +949,67 @@ static func _hawkmoth(soup: MeshUtils.Soup) -> void:
 	ball(soup, Vector3(0.0, 1.8, -1.8), Vector3(0.6, 0.58, 0.5), pink, 11, 7)
 	_eyes(soup, Vector3(0.44, 1.95, -2.05), 0.2)
 	_feelers(soup, Vector3(0.22, 2.2, -2.0), 1.3, Color("f5ead0"))
+
+
+# --- Things the beetle wears ------------------------------------------------
+
+## Fits something to wear onto the beetle's body. Friends' gifts are their own
+## belongings, measured and scaled to size.
+static func add_wearable(id: String, parent: Node3D) -> void:
+	var hat: Dictionary = FriendData.get_hat(id)
+	if hat.is_empty():
+		return
+	var loose: Node3D = Node3D.new()
+	loose.name = "Wearable"
+	if hat.has("rank") or id == "bramble":
+		var soup: MeshUtils.Soup = MeshUtils.Soup.new()
+		_hat(soup, id)
+		_materials()
+		MeshUtils.add_mesh_instance(loose, soup.to_mesh(), _body_material, "Accessory")
+	else:
+		add_accessory(id, loose, QuestData.get_npc(id)["accent"], true)
+	var part: MeshInstance3D = loose.get_node(^"Accessory") as MeshInstance3D
+	var box: AABB = part.get_aabb()
+	var size: float = float(hat["wide"]) / maxf(box.size.x, 0.05)
+	part.scale = Vector3.ONE * size
+	var middle: Vector3 = box.get_center() * size
+	match str(hat["at"]):
+		"head":
+			part.position = Vector3(0.0, 0.33, -1.26) - Vector3(middle.x, box.position.y * size, middle.z)
+		"neck":
+			part.position = Vector3(0.0, 0.2, -1.62) - middle if id in ["bramble", "cinder"] else Vector3(0.0, 0.10 + float(hat.get("lift", 0.0)), -1.08) - middle
+		"back":
+			part.position = Vector3(0.0, 0.70 - float(hat.get("drop", 0.0)), 0.55) - Vector3(middle.x, box.position.y * size, middle.z)
+	parent.add_child(loose)
+
+
+static func _hat(soup: MeshUtils.Soup, id: String) -> void:
+	match id:
+		"acorn":
+			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(1.0, 0.0), Vector2(1.08, 0.12), Vector2(0.95, 0.5), Vector2(0.5, 0.85), Vector2(0.12, 0.95), Vector2(0.1, 1.35), Vector2(0.0, 1.38)]), 16, Color("7a5230"), Color("a87a48"))
+		"bonnet":
+			for i: int in 12:
+				var angle: float = TAU * float(i) / 12.0
+				var out: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
+				MeshUtils.add_leaf(soup, out * 0.4 + Vector3.UP * 0.25, out * 1.5 + Vector3.UP * (0.12 if i % 2 == 0 else 0.3), Vector3.UP, 0.38, 0.15, Color("f4eede"), Color.WHITE, 6)
+			ball(soup, Vector3(0.0, 0.32, 0.0), Vector3(0.62, 0.42, 0.62), Color("f5c63a"), 14, 8, Color("d8962a"))
+		"button_cap":
+			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(0.75, 0.0), Vector2(1.1, 0.2), Vector2(1.12, 0.42), Vector2(0.6, 0.62), Vector2(0.0, 0.62)]), 18, Color("8a2f4a"), Color("c04a68"))
+			ball(soup, Vector3(0.0, 0.7, 0.0), Vector3(0.2, 0.16, 0.2), Color("ffe3a8"), 8, 5)
+		"toadstool":
+			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(0.45, 0.0), Vector2(0.4, 0.3), Vector2(1.3, 0.25), Vector2(1.35, 0.42), Vector2(0.95, 0.95), Vector2(0.4, 1.2), Vector2(0.0, 1.25)]), 18, Color("b02a20"), Color("e04a34"))
+			for i: int in 7:
+				var angle: float = TAU * float(i) / 6.0
+				var r: float = 0.92 if i < 6 else 0.0
+				ball(soup, Vector3(cos(angle) * r, 0.92 if i < 6 else 1.24, sin(angle) * r), Vector3(0.2, 0.13, 0.2), Color("fff6e4"), 8, 5)
+		"crown":
+			MeshUtils.add_tube(soup, PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.42, 0.0)]), PackedFloat32Array([0.9, 0.95]), 14, Color("e0a82a"), Color("f8d860"))
+			for i: int in 7:
+				var angle: float = TAU * float(i) / 7.0
+				var out: Vector3 = Vector3(cos(angle), 0.0, sin(angle)) * 0.92
+				MeshUtils.add_leaf(soup, out + Vector3.UP * 0.35, out * 1.06 + Vector3.UP * 1.05, out, 0.34, 0.1, Color("f8d860"), Color("ffe890"), 4)
+				ball(soup, out * 1.06 + Vector3.UP * 1.08, Vector3.ONE * 0.12, [Color("e0503a"), Color("4f9ae0"), Color("62b85a")][i % 3], 7, 5)
+		"bramble":
+			for side: float in [-1.0, 1.0]:
+				ring(soup, Vector3(side * 0.5, 0.0, 0.0), 0.42, 0.07, Color("d8a83a"))
+			MeshUtils.add_tube(soup, PackedVector3Array([Vector3(-0.1, 0.06, 0.0), Vector3(0.1, 0.06, 0.0)]), PackedFloat32Array([0.06, 0.06]), 5, Color("d8a83a"), Color("d8a83a"))

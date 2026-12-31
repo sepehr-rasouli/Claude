@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"vol_ambience": 0.7,
 	"vol_sfx": 0.85,
 	"vol_music": 0.6,
+	"vol_voices": 0.8,
 	"walk_speed": 1.0,
 	"peaceful": false,
 	"fps_cap": 60,
@@ -212,6 +213,7 @@ static func default_game() -> Dictionary:
 		"started": false, "ink": 0, "earned": 0, "hearts": GameConfig.MAX_HEARTS, "mood": 0, "milestones": 0, "tracked": "",
 		"guide": [], "feats": [], "flags": [], "upgrades": {}, "quests": {}, "stats": {}, "trials": {}, "board": [], "paint": "emerald", "paints": ["emerald"],
 		"charms": [], "worn": [], "pin": [],
+		"friends": {}, "trinkets": {}, "chatted": [], "gifted": [], "hats": [], "hat": "", "rank": 0, "day": 1,
 	}
 
 

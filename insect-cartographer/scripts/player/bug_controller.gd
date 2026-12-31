@@ -189,6 +189,10 @@ func ride(step: Vector3) -> void:
 	_rig_pos += step
 
 
+func wear(id: String) -> void:
+	_rig.wear(id)
+
+
 func set_paint(colors: Array) -> void:
 	_rig.set_paint(colors)
 

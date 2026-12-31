@@ -85,6 +85,15 @@ func set_paint(colors: Array) -> void:
 		(_shell_material as StandardMaterial3D).albedo_color = colors[0]
 
 
+## Puts on a hat, or takes it off when `id` is empty.
+func wear(id: String) -> void:
+	var old: Node = _body.get_node_or_null(^"Wearable")
+	if old != null:
+		_body.remove_child(old)
+		old.queue_free()
+	CreatureMeshes.add_wearable(id, _body)
+
+
 func _pose_body() -> void:
 	var calm: float = 0.35 if reduced_motion else 1.0
 	_body.position.y = 0.05 + (sin(_phase * TAU * 2.0) * 0.06 * _gait + sin(_time * 2.1) * 0.025) * calm

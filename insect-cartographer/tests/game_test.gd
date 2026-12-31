@@ -166,7 +166,7 @@ func _test_first_quest() -> void:
 	_check(_state("first_ink") == READY, "charting the camp completes the goal")
 	_check(int(_game.get("ink")) == 25, "a landmark pays ink")
 	await _talk("bramble")
-	_check(_state("first_ink") == DONE and int(_game.get("ink")) == 45, "reward handed over")
+	_check(_state("first_ink") == DONE and int(_game.get("ink")) == 55, "reward handed over, and a first heart")
 	await _talk("bramble")
 	_check(_state("seven_places") == ACTIVE and int(_game.call("quest_count", "seven_places")) == 1, "the camp already counts toward seven places")
 

@@ -11,6 +11,7 @@ const BUS_SFX: StringName = &"SFX"
 const BUS_MUSIC: StringName = &"Music"
 
 var buffers: Dictionary = {}
+var voices: VoiceBox
 
 var _pool: Array[AudioStreamPlayer] = []
 var _next_voice: int = 0
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_ensure_bus(BUS_AMBIENCE)
 	_ensure_bus(BUS_SFX)
 	_ensure_bus(BUS_MUSIC)
+	_ensure_bus(VoiceBox.BUS)
 	for i: int in POOL_SIZE:
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		voice.bus = BUS_SFX
@@ -52,6 +54,9 @@ func _ready() -> void:
 	_music = MusicBox.new()
 	_music.name = "MusicBox"
 	add_child(_music)
+	voices = VoiceBox.new()
+	voices.name = "Voices"
+	add_child(voices)
 	_bake_task = WorkerThreadPool.add_task(_bake_on_worker, false, "Bake procedural audio")
 
 
@@ -137,11 +142,12 @@ func set_music_mood(mood: int) -> void:
 	_night = mood == 4
 
 
-func apply_volumes(m: float, a: float, s: float, music: float = 0.6) -> void:
+func apply_volumes(m: float, a: float, s: float, music: float = 0.6, voice: float = 0.8) -> void:
 	_set_bus_level(&"Master", m)
 	_set_bus_level(BUS_AMBIENCE, a)
 	_set_bus_level(BUS_SFX, s)
 	_set_bus_level(BUS_MUSIC, music)
+	_set_bus_level(VoiceBox.BUS, voice)
 
 
 func _bake_on_worker() -> void:
