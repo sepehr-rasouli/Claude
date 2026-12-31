@@ -1,11 +1,13 @@
 class_name GrassField
 extends Node3D
 ## Scattered blades, clover and flowers without colliders, plus a few tall hero
-## blades the beetle can climb. Drawing is split into blocks (ChunkedScatter).
+## blades the beetle can climb. Plants grow only around the camera
+## (ChunkedScatter).
 
-const SCATTER_HALF: float = 230.0
 const HERO_SEGMENTS: int = 11
 const HERO_THICKNESS: float = 0.8
+## The camera moved this far at once: a lift, a faint or a load.
+const FAR_JUMP: float = 60.0
 const FOCUS_SECONDS: float = 0.35
 
 var _blades: ChunkedScatter
@@ -18,6 +20,7 @@ var _mask: ClearMask
 var _seed: int = 0
 var _built_for: int = -1
 var _focus_wait: float = 0.0
+var _last_focus: Vector2 = Vector2.ZERO
 var _blade_sway: Material
 var _clover_sway: Material
 var _flower_sway: Material
@@ -58,12 +61,16 @@ func _process(delta: float) -> void:
 	_focus_wait = FOCUS_SECONDS
 	var lens: Camera3D = get_viewport().get_camera_3d()
 	if lens != null:
-		focus(Vector2(lens.global_position.x, lens.global_position.z))
+		var at: Vector2 = Vector2(lens.global_position.x, lens.global_position.z)
+		var jumped: bool = at.distance_to(_last_focus) > FAR_JUMP
+		_last_focus = at
+		focus(at, jumped)
 
 
-func focus(at: Vector2) -> void:
+## `now` waits for everything in sight to grow, for use behind a fade.
+func focus(at: Vector2, now: bool = false) -> void:
 	for scatter: ChunkedScatter in [_blades, _clover, _flowers]:
-		scatter.focus(at)
+		scatter.focus(at, now)
 
 
 ## [drawn at most, planted], for the performance check in the tests.
@@ -90,7 +97,7 @@ func apply_settings(quality: int, reduced_motion: bool) -> void:
 	for scatter: ChunkedScatter in [_blades, _clover, _flowers]:
 		scatter.set_shadows(GameConfig.get_quality_params(quality)["grass_shadows"])
 	_set_param(&"motion_scale", 0.25 if reduced_motion else 1.0)
-	_focus_wait = 0.0
+	focus(_last_focus, true)
 
 
 func set_wetness_sheen(rain_amount: float) -> void:
@@ -103,27 +110,25 @@ func _set_param(param: StringName, value: float) -> void:
 			(material as ShaderMaterial).set_shader_parameter(param, value)
 
 
+# Quality counts are for the 460 by 460 mm the first garden covered.
+static func per_block(count: int) -> int:
+	return roundi(float(count) * ChunkedScatter.SPAN * ChunkedScatter.SPAN / (460.0 * 460.0))
+
+
 func _scatter(node_name: String, mesh: Mesh, material: Material, count: int, seed_val: int, scale_range: Vector2, palette: Array[Color]) -> ChunkedScatter:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = seed_val
-	var transforms: Array[Transform3D] = []
-	var colors: PackedColorArray = PackedColorArray()
-	var tries: int = 0
-	while transforms.size() < count and tries < count * 20:
-		tries += 1
-		var x: float = rng.randf_range(-SCATTER_HALF, SCATTER_HALF)
-		var z: float = rng.randf_range(-SCATTER_HALF, SCATTER_HALF)
-		# Clumps read as lawn; an even spread reads as confetti.
-		if _mask.is_blocked(x, z) or rng.randf() > smoothstep(0.40, 0.66, MathNoise.fbm2(x * 0.045, z * 0.045, 2, seed_val)):
-			continue
-		var size: float = rng.randf_range(scale_range.x, scale_range.y)
-		var tilt: Basis = Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16))
-		transforms.append(Transform3D(tilt.scaled(Vector3.ONE * size), Vector3(x, float(_height_fn.call(x, z)) - 0.1, z)))
-		colors.append(palette[rng.randi() % palette.size()].lightened(rng.randf() * 0.12).srgb_to_linear())
+	var recipe: ChunkedScatter.Recipe = ChunkedScatter.Recipe.new()
+	recipe.mesh = mesh
+	recipe.material = material
+	recipe.per_block = per_block(count)
+	recipe.seed_val = seed_val
+	recipe.sizes = scale_range
+	recipe.palette = palette
+	recipe.mask = _mask
+	recipe.height_fn = _height_fn
 	var scatter: ChunkedScatter = ChunkedScatter.new()
 	scatter.name = node_name
 	add_child(scatter)
-	scatter.build(mesh, material, transforms, colors, 6.0)
+	scatter.build(recipe)
 	return scatter
 
 

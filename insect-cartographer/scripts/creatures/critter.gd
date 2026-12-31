@@ -8,8 +8,8 @@ signal sketched(entry_id: String)
 const SHY_RADIUS: float = 15.0
 const SHY_SPEED: float = 12.0
 const FAR: float = 100.0
-const SHY: Array[String] = ["butterfly", "dragonfly", "grasshopper", "moth", "woodlouse", "springtail", "masonbee", "lacewing"]
-const WALK_SPEED: Dictionary[String, float] = {"ant": 7.0, "ladybird": 3.2, "snail": 1.1, "woodlouse": 3.0, "stagbeetle": 2.6, "caterpillar": 1.4}
+const SHY: Array[String] = ["butterfly", "dragonfly", "grasshopper", "moth", "woodlouse", "springtail", "masonbee", "lacewing", "earwig", "honeybee", "hawkmoth", "cranefly"]
+const WALK_SPEED: Dictionary[String, float] = {"ant": 7.0, "ladybird": 3.2, "snail": 1.1, "woodlouse": 3.0, "stagbeetle": 2.6, "caterpillar": 1.4, "earwig": 5.0, "shieldbug": 2.2, "weevil": 2.4, "sexton": 3.4}
 
 var entry_id: String = ""
 var home: Vector3 = Vector3.ZERO
@@ -131,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	_timer -= delta
-	var startled: bool = gap < SHY_RADIUS and entry_id in SHY and _player.velocity.length() > SHY_SPEED
+	var startled: bool = gap < SHY_RADIUS and entry_id in SHY and _player.velocity.length() > SHY_SPEED and not _player.quiet
 	match _move:
 		"walk":
 			_tick_walk(delta, startled)
@@ -288,7 +288,7 @@ func _pose(delta: float) -> void:
 		_legs[i].rotation.y = float(_legs[i].get_meta(&"splay")) + swing
 	if _wing_l != null:
 		var flying: bool = _move == "fly" and not _resting
-		var rate: float = 13.0 if entry_id in ["butterfly", "moth", "lacewing"] else 46.0
+		var rate: float = 13.0 if entry_id in ["butterfly", "moth", "lacewing", "cranefly"] else 46.0
 		var flap: float = sin(_time * rate) * 0.85 + 0.3 if flying else 0.25 + 0.5 * (0.5 + 0.5 * sin(_time * 1.2))
 		_wing_r.rotation.z = flap
 		_wing_l.rotation.z = -flap

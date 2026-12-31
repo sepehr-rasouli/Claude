@@ -5,7 +5,7 @@ extends CanvasLayer
 
 signal closed
 
-const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats", "Hazel"]
+const TABS: Array[String] = ["Tasks", "Field guide", "Workshop", "Feats", "Hazel", "Charms"]
 
 var _director: GameDirector
 var _root: Control
@@ -89,6 +89,8 @@ func _refresh() -> void:
 			_fill_feats()
 		4:
 			_fill_pages()
+		5:
+			_fill_charms()
 
 
 # --- Tabs ------------------------------------------------------------------
@@ -222,6 +224,8 @@ func _fill_workshop() -> void:
 		"The leaf tent at camp lets you choose the hour.",
 		"Silk that slopes down is a slide.",
 		"Pale leaves on the pond sink if you linger.",
+		"Climb the giant pencils and draw the view to fill in the map.",
+		"Tap empty paper on the map to set a pin.",
 	]:
 		_line(_detail, tip, UiKit.INK_SOFT)
 
@@ -241,7 +245,10 @@ func _fill_feats() -> void:
 		"%d mm above the lawn at the highest" % int(_director.get_stat("height")),
 		"%d%% of the map explored" % int(_director._world.herbarium_map.get_explored_share() * 100.0),
 		"%d mm sailed, %d mm slid down silk" % [int(_director.get_stat("sail")), int(_director.get_stat("zip"))],
-		"%d lifts from Marigold" % int(_director.get_stat("rides")),
+		"%d lifts from Marigold, %.1f metres on Pip" % [int(_director.get_stat("rides")), _director.get_stat("ride") / 1000.0],
+		"%d of %d camps, %d of %d pencils, %d of %d chests, %d of %d wisps" % [int(_director.get_stat("camps")), GardenData.CAMPS.size(), int(_director.get_stat("lookouts")), GardenData.LOOKOUTS.size(),
+			int(_director.get_stat("chests")), GardenData.CHESTS.size(), int(_director.get_stat("wisps")), GardenData.WISPS.size()],
+		"%d stray events followed" % int(_director.get_stat("events")),
 		"%d ink earned in all" % int(SaveManager.get_game()["earned"]),
 	]:
 		_line(_detail, line, UiKit.INK_SOFT)
@@ -261,6 +268,25 @@ func _fill_pages() -> void:
 			_line(_list, "Missing. " + str(page["hint"]), UiKit.INK_SOFT)
 	_detail.add_child(UiKit.heading("Hazel", 26))
 	_line(_detail, "Cartographer before you. Left one autumn to look at a dark shape in the sky. Everyone says she was eaten." if found < PageData.PAGES.size() else "Cartographer before you. Lives on the Great Table. Not eaten.", UiKit.INK_SOFT)
+
+
+func _fill_charms() -> void:
+	_note("Wear up to %d at a time. Some are hidden in the far garden, and Tansy the pedlar sells the rest by the great flower pot." % GardenData.WORN)
+	for charm: Dictionary in GardenData.CHARMS:
+		var id: String = charm["id"]
+		if _director.owns_charm(id):
+			_row(charm["name"], charm["text"], "Take off" if _director.wears(id) else "Wear", true, func() -> void:
+				_director.wear(id)
+				_refresh())
+		else:
+			_row("?  " + str(charm["name"]), "Tansy sells it for %d ink" % int(charm["cost"]) if charm.has("cost") else "Hidden. %s" % charm["where"], "", false, Callable())
+	_detail.add_child(UiKit.heading("Around your neck", 24))
+	var worn: Array = SaveManager.get_game()["worn"]
+	for id: String in worn:
+		var charm: Dictionary = GardenData.get_charm(id)
+		_line(_detail, "%s: %s" % [charm["name"], str(charm["text"]).to_lower()], UiKit.INK)
+	for i: int in GardenData.WORN - worn.size():
+		_line(_detail, "An empty loop of thread", UiKit.INK_SOFT)
 
 
 # --- Pieces ----------------------------------------------------------------
@@ -340,7 +366,7 @@ func _build_ui() -> void:
 	for i: int in TABS.size():
 		var tab: Button = Button.new()
 		tab.text = TABS[i]
-		tab.custom_minimum_size = Vector2(122.0, 52.0)
+		tab.custom_minimum_size = Vector2(116.0, 52.0)
 		tab.pressed.connect(_show_tab.bind(i))
 		_tab_row.add_child(tab)
 	_ink = UiKit.heading("", 24)

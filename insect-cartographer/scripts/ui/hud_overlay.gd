@@ -12,7 +12,11 @@ const RAPPEL: StringName = &"rappel"
 const MAP: StringName = &"map"
 const PAUSE: StringName = &"pause"
 const JOURNAL: StringName = &"journal"
-const ORDER: Array[StringName] = [JUMP, SILK, SURVEY, REEL, RAPPEL, MAP, PAUSE, JOURNAL]
+const RIDE: StringName = &"ride"
+const ORDER: Array[StringName] = [JUMP, SILK, SURVEY, REEL, RAPPEL, MAP, PAUSE, JOURNAL, RIDE]
+## Half the width of the compass strip, and the angle it shows to each side.
+const STRIP_HALF: float = 190.0
+const STRIP_ANGLE: float = 1.25
 const MOUSE_FINGER: int = -10
 const HINT_SECONDS: float = 26.0
 const FEED_SECONDS: float = 4.2
@@ -187,6 +191,8 @@ func _is_shown(action: StringName) -> bool:
 	if _router == null or not _router.touch_mode or _player == null:
 		return false
 	match action:
+		RIDE:
+			return bool(_game.get("ride", false))
 		SURVEY:
 			return _player.move_state == BugController.MoveState.SURVEY or _player.get_survey_target() != null or not _talk().is_empty()
 		REEL:
@@ -212,7 +218,7 @@ func _radius(action: StringName) -> float:
 			return 60.0
 		SILK, SURVEY:
 			return 47.0
-		REEL, RAPPEL:
+		REEL, RAPPEL, RIDE:
 			return 38.0
 	return 30.0
 
@@ -232,6 +238,8 @@ func _center(action: StringName) -> Vector2:
 			return Vector2(right - 206.0, bottom - 186.0)
 		RAPPEL:
 			return Vector2(right - 336.0, bottom - 72.0)
+		RIDE:
+			return Vector2(right - 312.0, bottom - 172.0)
 		MAP:
 			return Vector2(right - 126.0, _margins.y + 50.0)
 		JOURNAL:
@@ -253,7 +261,9 @@ func _draw_hud() -> void:
 		_draw_edges(Color(0.75, 0.12, 0.05, 0.55 * _hurt))
 	if not _game.is_empty():
 		_draw_eye()
+		_draw_event()
 		_draw_objective()
+		_draw_compass()
 	_draw_status()
 	_draw_reticle()
 	_draw_survey()
@@ -365,6 +375,90 @@ func _draw_objective() -> void:
 		_outlined("%d mm" % int(away), spot + Vector2(0.0, 34.0), 16)
 
 
+# Where a place lies around the beetle, from -PI to PI with 0 straight ahead.
+func _bearing(pos: Vector3) -> float:
+	var gap: Vector3 = pos - _player.global_position
+	return wrapf(atan2(-gap.x, -gap.z) - _player._cam.get_yaw(), -PI, PI)
+
+
+# A strip of sky: north, east and so on, with marks for what lies around.
+func _draw_compass() -> void:
+	if _game["compass"] == null or _player._cam == null:
+		return
+	var middle: Vector2 = Vector2(_canvas.size.x * 0.5, _margins.y + 33.0)
+	var box: StyleBoxFlat = _chip()
+	box.bg_color.a = 0.66
+	_canvas.draw_style_box(box, Rect2(middle - Vector2(STRIP_HALF + 12.0, 17.0), Vector2(STRIP_HALF * 2.0 + 24.0, 34.0)))
+	var yaw: float = _player._cam.get_yaw()
+	for i: int in 16:
+		var turn: float = wrapf(-TAU * float(i) / 16.0 - yaw, -PI, PI)
+		if absf(turn) > STRIP_ANGLE:
+			continue
+		var x: float = middle.x - turn / STRIP_ANGLE * STRIP_HALF
+		if i % 4 == 0:
+			var letter: String = ["N", "E", "S", "W"][i / 4]
+			var width: float = UiKit.serif().get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+			_canvas.draw_string(UiKit.serif(), Vector2(x - width * 0.5, middle.y + 7.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.RUST if i == 0 else UiKit.INK)
+		else:
+			_canvas.draw_line(Vector2(x, middle.y - (5.0 if i % 2 == 0 else 3.0)), Vector2(x, middle.y + (5.0 if i % 2 == 0 else 3.0)), Color(UiKit.INK, 0.45), 1.5)
+	for mark: Dictionary in _game["compass"] as Array:
+		_strip_mark(middle, mark["pos"], mark["kind"])
+	var stray: Dictionary = _game["event"]
+	if not stray.is_empty() and (stray["pos"] as Vector3).is_finite():
+		_strip_mark(middle, stray["pos"], "event")
+	var goal: Vector3 = _game["objective"]["pos"]
+	if goal.is_finite():
+		_strip_mark(middle, goal, "goal")
+
+
+func _strip_mark(middle: Vector2, pos: Vector3, kind: String) -> void:
+	var turn: float = _bearing(pos)
+	var outside: bool = absf(turn) > STRIP_ANGLE
+	if outside and kind in ["place", "camp"]:
+		return
+	var at: Vector2 = middle + Vector2(-clampf(turn / STRIP_ANGLE, -1.0, 1.0) * STRIP_HALF, 0.0)
+	match kind:
+		"goal":
+			_diamond(at, 8.0, Color("ffd257"))
+		"event":
+			_diamond(at, 8.0, Color("6fd0ff"))
+		"pin":
+			_canvas.draw_circle(at + Vector2(0.0, -3.0), 7.0, UiKit.INK)
+			_canvas.draw_circle(at + Vector2(0.0, -3.0), 5.4, Color("d8402e"))
+		"chest":
+			_canvas.draw_circle(at + Vector2(0.0, 2.0), 6.0, UiKit.INK)
+			_canvas.draw_circle(at + Vector2(0.0, 2.0), 4.4, Color("c08a48"))
+			_canvas.draw_line(at + Vector2(-6.0, -3.0), at + Vector2(6.0, -3.0), UiKit.INK, 4.0)
+		"camp":
+			_canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-7.0, 7.0), at + Vector2(0.0, -7.0), at + Vector2(7.0, 7.0)]), Color("b8642a"))
+		"place":
+			var near: float = 1.0 - clampf(_player.global_position.distance_to(pos) / 260.0, 0.0, 0.7)
+			_canvas.draw_arc(at, 7.0, 0.0, TAU, 18, Color(UiKit.RUST, near), 2.2, true)
+
+
+func _diamond(at: Vector2, r: float, color: Color) -> void:
+	var points: PackedVector2Array = PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r * 0.78, 0.0), at + Vector2(0.0, r), at + Vector2(-r * 0.78, 0.0)])
+	_canvas.draw_colored_polygon(points, color)
+	points.append(points[0])
+	_canvas.draw_polyline(points, UiKit.INK, 1.8, true)
+
+
+# A stray event: its clock under the strip and a blue mark over its place.
+func _draw_event() -> void:
+	var stray: Dictionary = _game["event"]
+	if stray.is_empty():
+		return
+	if _toast_left <= 0.0 and float(_game["clock"]) < 0.0:
+		_outlined("%s   %d s" % [stray["text"], ceili(float(stray["left"]))], Vector2(_canvas.size.x * 0.5, _margins.y + 76.0), 21)
+	var pos: Vector3 = stray["pos"]
+	var lens: Camera3D = get_viewport().get_camera_3d()
+	if not pos.is_finite() or lens == null or lens.is_position_behind(pos):
+		return
+	var spot: Vector2 = lens.unproject_position(pos) + Vector2(0.0, 3.0 * sin(_time * 3.4))
+	_diamond(spot, 11.0, Color("6fd0ff"))
+	_outlined("%d mm" % int(_player.global_position.distance_to(pos)), spot + Vector2(0.0, 32.0), 16)
+
+
 func _draw_eye() -> void:
 	var lens: Camera3D = get_viewport().get_camera_3d()
 	for pos: Vector3 in _game["eye"] as PackedVector3Array:
@@ -397,7 +491,7 @@ func _draw_warning() -> void:
 	if _warning_left <= 0.0:
 		return
 	var width: float = UiKit.serif().get_string_size(_warning, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5 - 24.0, _margins.y + 130.0), Vector2(width + 48.0, 54.0))
+	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5 - 24.0, _margins.y + 170.0), Vector2(width + 48.0, 54.0))
 	var box: StyleBoxFlat = _chip()
 	box.bg_color = Color(UiKit.RUST, 0.82 + 0.12 * sin(_time * 9.0))
 	box.border_color = UiKit.CREAM
@@ -411,8 +505,8 @@ func _draw_trial() -> void:
 		return
 	var middle: float = _canvas.size.x * 0.5
 	if float(_game["clock"]) >= 0.0:
-		_outlined("%.1f" % float(_game["clock"]), Vector2(middle, _margins.y + 62.0), 44)
-		_outlined("%s   ring %s" % [_game["course"], _game["rings"]], Vector2(middle, _margins.y + 90.0), 19)
+		_outlined("%.1f" % float(_game["clock"]), Vector2(middle, _margins.y + 104.0), 44)
+		_outlined("%s   ring %s" % [_game["course"], _game["rings"]], Vector2(middle, _margins.y + 132.0), 19)
 		return
 	var carried: PackedStringArray = PackedStringArray()
 	if float(_game["glow"]) > 0.0:
@@ -422,7 +516,7 @@ func _draw_trial() -> void:
 	if bool(_game["pollen"]):
 		carried.append("dusted with pollen")
 	if not carried.is_empty() and _toast_left <= 0.0:
-		_outlined("   ".join(carried), Vector2(middle, _margins.y + 48.0), 21)
+		_outlined("   ".join(carried), Vector2(middle, _margins.y + (104.0 if not (_game["event"] as Dictionary).is_empty() else 78.0)), 21)
 
 
 func _outlined(text: String, at: Vector2, size: int) -> void:
@@ -509,6 +603,15 @@ func _draw_button(action: StringName) -> void:
 		RAPPEL:
 			_canvas.draw_line(at + Vector2(0.0, -s * 1.1), at + Vector2(0.0, s * 0.5), ink, 3.0, true)
 			_canvas.draw_polyline(PackedVector2Array([at + Vector2(-s * 0.6, s * 0.3), at + Vector2(0.0, s * 1.0), at + Vector2(s * 0.6, s * 0.3)]), ink, 4.0, true)
+		RIDE:
+			# A cricket, mid-leap. Lit up while riding.
+			if bool(_game.get("riding", false)):
+				_canvas.draw_arc(at, r + 5.0, 0.0, TAU, 48, UiKit.CREAM, 3.0, true)
+			_canvas.draw_line(at + Vector2(-s * 0.9, s * 0.1), at + Vector2(s * 0.7, -s * 0.25), ink, 8.0, true)
+			_canvas.draw_circle(at + Vector2(s * 0.85, -s * 0.35), s * 0.32, ink)
+			_canvas.draw_polyline(PackedVector2Array([at + Vector2(-s * 0.1, 0.0), at + Vector2(-s * 0.9, -s * 0.95), at + Vector2(-s * 1.15, s * 0.95)]), ink, 3.0, true)
+			_canvas.draw_line(at + Vector2(s * 0.4, 0.0), at + Vector2(s * 0.75, s * 0.8), ink, 2.5, true)
+			_canvas.draw_polyline(PackedVector2Array([at + Vector2(s * 0.95, -s * 0.55), at + Vector2(s * 1.15, -s * 1.0), at + Vector2(s * 0.7, -s * 1.3)]), ink, 1.8, true)
 		MAP:
 			for i: int in 3:
 				var x: float = at.x - s * 1.05 + s * 0.7 * float(i)
@@ -544,6 +647,8 @@ func _draw_prompt() -> void:
 		text = "C to puff"
 	elif _player.can_rappel() and not touch:
 		text = "C to hang from a thread"
+	elif bool(_game.get("riding", false)) and not touch:
+		text = "Space to leap   Q to hop off"
 	elif _hint_left > 0.0 and not touch:
 		text = "WASD walk   Shift creep   Space jump, hold to glide   F silk   E pen   C tuck   B journal   M map"
 	elif _hint_left > 0.0:
@@ -566,7 +671,7 @@ func _draw_toast() -> void:
 	var title_size: Vector2 = UiKit.serif().get_string_size(_toast_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
 	var note_size: Vector2 = _font.get_string_size(_toast_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 	var width: float = maxf(title_size.x, note_size.x) + 64.0
-	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5, _margins.y + 26.0), Vector2(width, 92.0))
+	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5, _margins.y + (66.0 if not _game.is_empty() else 26.0)), Vector2(width, 92.0))
 	var box: StyleBoxFlat = _chip()
 	box.bg_color = Color(UiKit.PAPER, 0.94 * fade)
 	box.border_color = Color(UiKit.BRASS, fade)

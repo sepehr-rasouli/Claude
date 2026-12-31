@@ -1,7 +1,7 @@
 class_name GameDirector
 extends Node3D
 ## Runs the game on top of the lawn: ink, hearts, quests, the field guide,
-## upgrades, feats, dangers and the crossing to the Great Table. The world
+## upgrades, charms, feats, dangers and the crossing to the Great Table. The world
 ## node owns the scenery; everything that counts or rewards lives here.
 
 signal progress_changed
@@ -26,6 +26,9 @@ const SLEEP_RADIUS: float = 125.0
 const SHADOW_RADIUS: float = 52.0
 const REGION_RADIUS: float = 58.0
 const PUFF_REACH: float = 18.0
+const LOOKOUT_REVEAL: float = 135.0
+const COMPASS_REACH: float = 260.0
+const PIN_REACH: float = 12.0
 const DROP_HEIGHT: float = 34.0
 
 var ink: int = 0
@@ -39,6 +42,9 @@ var hazards: SkyHazards
 var pond: PondLife
 var games: OutlandGames
 var board: NoticeBoard
+var wilds: OpenWorld
+var events: RoamingEvents
+var cricket: CricketMount
 var on_the_gap: bool = false
 
 var _world: DioramaBuilder
@@ -103,6 +109,19 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	board.name = "NoticeBoard"
 	add_child(board)
 	board.setup(world.sample_height, _game, get_stat)
+	wilds = OpenWorld.new()
+	wilds.name = "OpenWorld"
+	add_child(wilds)
+	wilds.setup(world, clearings)
+	events = RoamingEvents.new()
+	events.name = "RoamingEvents"
+	add_child(events)
+	events.setup(world)
+	cricket = CricketMount.new()
+	cricket.name = "Pip"
+	add_child(cricket)
+	cricket.setup(_player, world.sample_height)
+	_limit_sight(cricket, 160.0)
 	_build_people()
 	_build_creatures()
 	_bodies.append_array(npcs.values())
@@ -131,12 +150,14 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	_build_puff()
 	_wire()
 	_wire_outlands()
+	_wire_wilds()
 	hearts = clampi(int(_game["hearts"]), 1, max_hearts())
 	items.set_larva_home(npcs["dot"].position)
 	_sync_quests()
 	board.grow(_done_count())
 	apply_paint()
-	max_stat("outer", _count_places(true))
+	max_stat("outer", _count_places(1))
+	max_stat("far", _count_places(2))
 	on_mood(world.weather.get_mood(), true)
 	_rest_far_things()
 
@@ -210,6 +231,80 @@ func _wire_outlands() -> void:
 		progress_changed.emit())
 
 
+func _wire_wilds() -> void:
+	wilds.picked.connect(_on_picked)
+	wilds.camp_pitched.connect(func(index: int) -> void:
+		set_flag("camp_%d" % index)
+		max_stat("camps", _count_flags("camp_"))
+		add_ink(10)
+		heal(max_hearts())
+		ProceduralAudio.play_sfx("quest", 0.9, -5.0)
+		_hud.show_toast(GardenData.CAMPS[index]["name"], "Camp pitched. Rest here, wake here, and fly here", 4.0))
+	wilds.surveyed.connect(_on_surveyed)
+	wilds.wisp_started.connect(func() -> void:
+		_hud.show_toast("Keep up with it!", "Five hops, seven seconds each", 2.0)
+		ProceduralAudio.play_sfx("curio_chime", 1.4, -6.0))
+	wilds.wisp_caught.connect(func(index: int) -> void:
+		set_flag("wisp_%d" % index)
+		max_stat("wisps", _count_flags("wisp_"))
+		add_ink(20)
+		ProceduralAudio.play_sfx("landmark_chime", 1.3, -6.0)
+		_hud.queue_toast("Wisp caught", "%d of %d" % [_count_flags("wisp_"), GardenData.WISPS.size()])
+		_refresh_absolute())
+	wilds.wisp_lost.connect(func() -> void: _hud.queue_toast("The wisp got away", "It drifts back to where it was"))
+	wilds.clock_blown.connect(func() -> void:
+		add_stat("clocks", 1.0)
+		ProceduralAudio.play_sfx("wing_open", 1.2, -2.0)
+		_hud.queue_toast("Dandelion clock", "Hold jump up here to glide"))
+	wilds.pit_bite.connect(func(from: Vector3) -> void: hurt(from, "The antlion snaps"))
+	wilds.bathed.connect(func() -> void:
+		if get_stat("baths") < 1.0:
+			_hud.queue_toast("Warm, brown, perfect", "A soak in the teacup mends hearts")
+		add_stat("baths", 1.0)
+		heal(1))
+	events.announced.connect(func(title: String, text: String) -> void:
+		_hud.queue_toast(title, text)
+		ProceduralAudio.play_sfx("curio_chime", 0.7, -5.0))
+	events.seed_caught.connect(func() -> void: ProceduralAudio.play_sfx("coin", 1.2, -6.0))
+	events.rewarded.connect(func(title: String, amount: int) -> void:
+		add_ink(amount)
+		add_stat("events", 1.0)
+		ProceduralAudio.play_sfx("quest", 1.2, -5.0)
+		_hud.queue_toast(title + ": well done", "+%d ink" % amount))
+	events.faded.connect(func(title: String, text: String) -> void: _hud.queue_toast(title, text))
+	cricket.refused.connect(func(why: String) -> void: _hud.queue_toast(why, ""))
+
+
+# From the top of a pencil the map fills in as far as the eye goes.
+func _on_surveyed(index: int) -> void:
+	set_flag("lookout_%d" % index)
+	max_stat("lookouts", _count_flags("lookout_"))
+	add_ink(20)
+	_world.herbarium_map.record_explored(wilds.get_lookout(index).position, LOOKOUT_REVEAL)
+	var seen: int = 0
+	for i: int in GardenData.CHESTS.size():
+		if not wilds.is_open(i) and wilds.get_chest(i).distance_to(wilds.get_lookout(index).position) < GardenData.LOOKOUT_SIGHT:
+			seen += 1
+	ProceduralAudio.play_sfx("landmark_chime", 0.9, -4.0)
+	_hud.show_toast("The long view", "You marked %d acorn chests on the map" % seen if seen != 1 else "You marked an acorn chest on the map", 4.5)
+	_refresh_absolute()
+
+
+func open_chest(index: int) -> void:
+	if wilds.is_open(index):
+		return
+	wilds.open_chest(index)
+	set_flag("chest_%d" % index)
+	max_stat("chests", _count_flags("chest_"))
+	var chest: Dictionary = GardenData.CHESTS[index]
+	add_ink(chest["ink"])
+	ProceduralAudio.play_sfx("landmark_chime", 1.2, -5.0)
+	if chest.has("charm"):
+		gain_charm(chest["charm"])
+	else:
+		_hud.queue_toast("Acorn chest", "+%d ink, and a smell of autumn" % int(chest["ink"]))
+
+
 # --- Building --------------------------------------------------------------
 
 func _build_people() -> void:
@@ -228,7 +323,8 @@ func _spot_for(data: Dictionary, spot: Vector2) -> Vector3:
 	if data.get("on", "") == "lily":
 		return Vector3(spot.x, LandmarkData.POND_LEVEL + 0.4, spot.y)
 	if data.has("on"):
-		return _world.outlands.points[data["on"]]
+		var spots: Dictionary[String, Vector3] = _world.outlands.points
+		return spots[data["on"]] if spots.has(data["on"]) else _world.farlands.points[data["on"]]
 	return Vector3(spot.x, _world.sample_height(spot.x, spot.y), spot.y)
 
 
@@ -278,6 +374,8 @@ func _physics_process(delta: float) -> void:
 	_night_light.light_energy = 1.5 * _world.weather.get_darkness()
 	_night_light.visible = _night_light.light_energy > 0.02
 	_player.sneaking = _router.sneak_held
+	if _router.consume_pressed(&"ride"):
+		cricket.press()
 	if _fainting >= 0.0:
 		_tick_faint(delta)
 		return
@@ -289,12 +387,59 @@ func _physics_process(delta: float) -> void:
 	pond.peaceful = bool(SaveManager.get_setting("peaceful", false))
 	hazards.bird_enabled = quest_state("first_ink") == Quest.DONE and not bool(SaveManager.get_setting("peaceful", false)) and not is_at_camp()
 	trials.enabled = not on_the_gap
+	wilds.peaceful = pond.peaceful
+	events.enabled = quest_state("first_ink") == Quest.DONE and not on_the_gap and not trials.is_running() and _fainting < 0.0
 	_hud.set_game_state({
 		"hearts": hearts, "max_hearts": max_hearts(), "ink": ink, "objective": get_objective(),
 		"clock": trials.clock, "course": trials.get_course_name(), "rings": trials.get_progress(),
 		"glow": items.glow, "larvae": items.following, "pollen": items.pollen >= 0, "eye": _eye_targets(),
-		"talk": get_talk_title(),
+		"talk": get_talk_title(), "event": _event_state(), "ride": cricket.unlocked and not on_the_gap, "riding": _player.mounted,
+		"compass": _compass_marks(),
 	})
+
+
+func _event_state() -> Dictionary:
+	if wilds.wisp_left >= 0.0:
+		return {"text": "Follow the wisp", "left": wilds.wisp_left, "pos": wilds.nearest("wisp", Vector3.ZERO)}
+	if events.current.is_empty():
+		return {}
+	return {"text": RoamingEvents.TITLES[events.current], "left": events.time_left, "pos": events.get_spot()}
+
+
+# What the strip at the top points to: {"pos", "kind"}.
+func _compass_marks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if on_the_gap:
+		return out
+	var at: Vector3 = _player.global_position
+	for beacon: LandmarkBeacon in _world.get_beacons():
+		if not beacon.is_discovered() and at.distance_to(beacon.global_position) < COMPASS_REACH:
+			out.append({"pos": beacon.global_position, "kind": "place"})
+	var camp: int = wilds.nearest_camp(at)
+	if camp >= 0:
+		out.append({"pos": wilds.get_camp(camp), "kind": "camp"})
+	if wears("needle"):
+		var chest: Vector3 = wilds.nearest("chest", at)
+		if chest.is_finite():
+			out.append({"pos": chest, "kind": "chest"})
+	var pin: Vector2 = get_pin()
+	if pin.is_finite():
+		out.append({"pos": Vector3(pin.x, at.y, pin.y), "kind": "pin"})
+		if Vector2(at.x, at.z).distance_to(pin) < PIN_REACH:
+			set_pin(Vector2.INF)
+			_hud.queue_toast("You reached your pin", "")
+	return out
+
+
+## The mark the player set on the map, or INF.
+func get_pin() -> Vector2:
+	var saved: Array = _game["pin"]
+	return Vector2(float(saved[0]), float(saved[1])) if saved.size() == 2 and saved[0] is float and saved[1] is float else Vector2.INF
+
+
+func set_pin(at: Vector2) -> void:
+	_game["pin"] = [at.x, at.y] if at.is_finite() else []
+	SaveManager.touch()
 
 
 # The pen does two jobs: a tap talks, a hold draws.
@@ -319,7 +464,7 @@ func _tick_stats(delta: float) -> void:
 	var moved: float = _player.global_position.distance_to(_last_pos)
 	_last_pos = _player.global_position
 	if _player.move_state != BugController.MoveState.AIRBORNE and moved < 20.0:
-		add_stat("distance", moved)
+		add_stat("ride" if _player.mounted else "distance", moved)
 	if _player.is_gliding():
 		add_stat("glide", _stat_clock)
 	if _player.move_state == BugController.MoveState.SURFACE and _player.current_up.y < -0.6:
@@ -327,6 +472,8 @@ func _tick_stats(delta: float) -> void:
 	if not on_the_gap and _player.move_state != BugController.MoveState.AIRBORNE:
 		var at: Vector3 = _player.global_position
 		max_stat("height", at.y - _world.sample_height(at.x, at.z))
+	if wears("spindle") and _player.move_state == BugController.MoveState.SURFACE:
+		_silk.refill_spool(1.5 * _stat_clock)
 	if _player.zip_distance > 0.0:
 		add_stat("zip", _player.zip_distance)
 		_player.zip_distance = 0.0
@@ -380,7 +527,8 @@ func _greet_region() -> void:
 		return
 	var at: Vector2 = Vector2(_player.global_position.x, _player.global_position.z)
 	for entry: Dictionary in LandmarkData.LANDMARKS:
-		if not entry.get("outer", false) or at.distance_to(entry["pos"]) > REGION_RADIUS:
+		var reach: float = maxf(REGION_RADIUS, float(entry["flat"]) + 26.0)
+		if LandmarkData.ring_of(entry["id"]) == 0 or at.distance_to(entry["pos"]) > reach:
 			continue
 		var flag: String = "seen_" + str(entry["id"])
 		if (_game["flags"] as Array).has(flag):
@@ -393,7 +541,9 @@ func _greet_region() -> void:
 
 func is_at_camp() -> bool:
 	var camp: Vector2 = LandmarkData.position_of("moss_home")
-	return Vector2(_player.global_position.x, _player.global_position.z).distance_to(camp) < CAMP_RADIUS and not on_the_gap
+	if on_the_gap:
+		return false
+	return Vector2(_player.global_position.x, _player.global_position.z).distance_to(camp) < CAMP_RADIUS or wilds.camp_here(_player.global_position) >= 0
 
 
 func on_mood(mood: int, instant: bool) -> void:
@@ -425,7 +575,7 @@ func _tent_spot() -> Vector3:
 	return Vector3(LawnLayout.TENT.x, _world.sample_height(LawnLayout.TENT.x, LawnLayout.TENT.y), LawnLayout.TENT.y)
 
 
-## Who would answer a tap right now: a character id, "tent", or "".
+## Who would answer a tap right now: a character id, "tent", "board", "chest", or "".
 func get_talk_target() -> String:
 	if _player.move_state == BugController.MoveState.AIRBORNE:
 		return ""
@@ -441,6 +591,11 @@ func get_talk_target() -> String:
 		return "tent"
 	if best.is_empty() and not on_the_gap and at.distance_to(board.get_spot()) < 5.5:
 		return "board"
+	if best.is_empty() and not on_the_gap:
+		if wilds.chest_here(at) >= 0:
+			return "chest"
+		if wilds.camp_here(at) >= 0:
+			return "tent"
 	return best
 
 
@@ -450,6 +605,8 @@ func get_talk_title() -> String:
 		return "rest in the leaf tent"
 	if id == "board":
 		return "read the notice board"
+	if id == "chest":
+		return "open the acorn chest"
 	return "talk to " + npcs[id].display_name if not id.is_empty() else ""
 
 
@@ -459,6 +616,8 @@ func _talk_nearest() -> void:
 		_offer_rest()
 	elif id == "board":
 		board_requested.emit()
+	elif id == "chest":
+		open_chest(wilds.chest_here(_player.global_position))
 	elif not id.is_empty():
 		talk(id)
 
@@ -489,6 +648,9 @@ func talk(id: String) -> void:
 		return
 	var quest: Dictionary = _quest_for(id)
 	if quest.is_empty():
+		if id == "tansy":
+			_offer_wares(npc)
+			return
 		if id == "marigold" and quest_state("great_gap") != Quest.UNSEEN:
 			_offer_ascent(npc)
 			return
@@ -589,9 +751,13 @@ func _refresh_absolute() -> void:
 			continue
 		match str(quest["goal"]):
 			"landmark":
-				_set_count(quest, _count_places(false))
+				_set_count(quest, _count_places(0))
 			"outer":
-				_set_count(quest, _count_places(true))
+				_set_count(quest, _count_places(1))
+			"far":
+				_set_count(quest, _count_places(2))
+			"lookout", "wisp":
+				_set_count(quest, _count_flags(str(quest["goal"]) + "_"))
 			"page":
 				_set_count(quest, _count_flags("page_"))
 			"berry":
@@ -602,10 +768,10 @@ func _refresh_absolute() -> void:
 				_set_count(quest, _chord_notes())
 
 
-func _count_places(outer: bool) -> int:
+func _count_places(ring: int) -> int:
 	var found: int = 0
 	for beacon: LandmarkBeacon in _world.get_beacons():
-		found += int(beacon.is_discovered() and LandmarkData.is_outer(beacon.beacon_id) == outer)
+		found += int(beacon.is_discovered() and LandmarkData.ring_of(beacon.beacon_id) == ring)
 	return found
 
 
@@ -645,6 +811,8 @@ func complete(id: String) -> void:
 	apply_upgrades()
 	if id == "flags":
 		_hud.show_toast("You learned to puff", "In the air, press the pebble button", 5.0)
+	elif id == "bells":
+		_hud.show_toast("Pip will come when you whistle", "Press the cricket button on open ground" if _router.touch_mode else "Press Q on open ground", 5.0)
 	elif id == "pollen":
 		_hud.show_toast("Marigold owes you a lift", "Tap a charted place on the map to fly there", 5.0)
 	for piece: String in board.grow(_done_count()):
@@ -662,6 +830,7 @@ func _sync_quests() -> void:
 		states[quest["id"]] = quest_state(quest["id"])
 	items.sync(states, _game["flags"])
 	games.sync(states, _game["flags"])
+	wilds.sync(states, _game["flags"])
 	for id: String in npcs:
 		var quest: Dictionary = _quest_for(id)
 		var state: int = quest_state(quest["id"]) if not quest.is_empty() else -1
@@ -714,14 +883,16 @@ func _goal_spot(goal: String) -> Vector3:
 			if not _world.get_beacons()[0].is_discovered():
 				return _world.get_beacons()[0].global_position
 			for beacon: LandmarkBeacon in _world.get_beacons():
-				if not beacon.is_discovered() and not LandmarkData.is_outer(beacon.beacon_id) and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
+				if not beacon.is_discovered() and LandmarkData.ring_of(beacon.beacon_id) == 0 and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
 					best = beacon.global_position
-		"outer":
+		"outer", "far":
 			for beacon: LandmarkBeacon in _world.get_beacons():
-				if not beacon.is_discovered() and LandmarkData.is_outer(beacon.beacon_id) and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
+				if not beacon.is_discovered() and LandmarkData.ring_of(beacon.beacon_id) == (1 if goal == "outer" else 2) and at.distance_squared_to(beacon.global_position) < at.distance_squared_to(best):
 					best = beacon.global_position
 		"cargo", "flag", "berry", "melody":
 			return games.nearest(goal, at)
+		"bell", "honey", "shell", "lookout", "wisp":
+			return wilds.nearest(goal, at)
 		"sketch":
 			for id: String in critters:
 				var critter: Critter = critters[id]
@@ -756,7 +927,7 @@ func _eye_targets() -> PackedVector3Array:
 func _on_collected(kind: String, index: int, _at: Vector3) -> void:
 	match kind:
 		"bead":
-			add_ink(3, false)
+			add_ink(5 if wears("crumb") else 3, false)
 			add_stat("beads", 1.0)
 			ProceduralAudio.play_sfx("coin", 1.0 + 0.09 * float(index % 4), -7.0)
 		"seed", "letter":
@@ -817,7 +988,8 @@ func sketch(id: String) -> void:
 
 func on_landmark(_id: String) -> void:
 	add_ink(25)
-	max_stat("outer", _count_places(true))
+	max_stat("outer", _count_places(1))
+	max_stat("far", _count_places(2))
 	_refresh_absolute()
 	_sync_quests()
 
@@ -933,21 +1105,37 @@ func get_travel_problem() -> String:
 func travel(id: String) -> bool:
 	if not get_travel_problem().is_empty() or _fainting >= 0.0:
 		return false
+	for i: int in GardenData.CAMPS.size():
+		if id == "camp_%d" % i and wilds.is_pitched(i):
+			_drop_at(wilds.get_camp(i) + Vector3(12.0, 0.0, 6.0), GardenData.CAMPS[i]["name"])
+			return true
 	for beacon: LandmarkBeacon in _world.get_beacons():
-		if beacon.beacon_id != id or not beacon.is_discovered():
-			continue
-		_silk.cancel_pending_anchor()
-		_player.teleport(beacon.global_position + Vector3.UP * 2.0)
-		_player.global_position = beacon.global_position + Vector3(0.0, DROP_HEIGHT, 6.0)
-		_player.launch(Vector3.ZERO, 0.2)
-		_player.float_time = 2.2
-		_world.camera.reset_view_behind_target()
-		_hud.fade_through(0.8)
-		_hud.show_toast(beacon.title, "Marigold: mind the landing!", 3.0)
-		ProceduralAudio.play_sfx("wing_open", 0.8, -4.0)
-		add_stat("rides", 1.0)
-		return true
+		if beacon.beacon_id == id and beacon.is_discovered():
+			_drop_at(beacon.global_position, beacon.title)
+			return true
 	return false
+
+
+func _drop_at(at: Vector3, title: String) -> void:
+	_silk.cancel_pending_anchor()
+	cricket.send_away()
+	_player.teleport(at + Vector3.UP * 2.0)
+	_player.global_position = at + Vector3(0.0, _drop_room(at), 6.0)
+	_player.launch(Vector3.ZERO, 0.2)
+	_player.float_time = 2.2
+	_world.camera.reset_view_behind_target()
+	_hud.fade_through(0.8)
+	_hud.show_toast(title, "Marigold: mind the landing!", 3.0)
+	ProceduralAudio.play_sfx("wing_open", 0.8, -4.0)
+	add_stat("rides", 1.0)
+
+
+# Under a roof, such as the boot or the pumpkin, Marigold flies lower.
+func _drop_room(at: Vector3) -> float:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3(0.0, 1.0, 6.0), at + Vector3(0.0, DROP_HEIGHT + 4.0, 6.0), GameConfig.PROBE_MASK)
+	query.hit_back_faces = true
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return DROP_HEIGHT if hit.is_empty() else maxf(((hit["position"] as Vector3).y - at.y) * 0.5, 1.0)
 
 
 # --- Trials ----------------------------------------------------------------
@@ -1057,10 +1245,87 @@ func apply_paint() -> void:
 			_player.set_paint(paint["colors"])
 
 
+# --- Charms ----------------------------------------------------------------
+
+func owns_charm(id: String) -> bool:
+	return (_game["charms"] as Array).has(id)
+
+
+func wears(id: String) -> bool:
+	return (_game["worn"] as Array).has(id)
+
+
+func gain_charm(id: String) -> void:
+	if owns_charm(id):
+		return
+	(_game["charms"] as Array).append(id)
+	var charm: Dictionary = GardenData.get_charm(id)
+	_hud.show_toast("A charm: " + str(charm["name"]), "%s. Worn from your journal" % charm["text"], 5.0)
+	if (_game["worn"] as Array).size() < GardenData.WORN:
+		wear(id)
+	SaveManager.touch()
+	progress_changed.emit()
+
+
+## Puts a charm on or takes it off. The one worn longest makes room.
+func wear(id: String) -> void:
+	if not owns_charm(id):
+		return
+	var worn: Array = _game["worn"]
+	if worn.has(id):
+		worn.erase(id)
+	else:
+		worn.append(id)
+		if worn.size() > GardenData.WORN:
+			worn.pop_front()
+	hearts = mini(hearts, max_hearts())
+	_game["hearts"] = hearts
+	apply_upgrades()
+	ProceduralAudio.play_sfx("ui_tick", 0.9, -8.0)
+	SaveManager.touch()
+
+
+func _offer_wares(npc: LawnNpc) -> void:
+	var choices: Array[String] = []
+	var wares: Array[String] = []
+	for charm: Dictionary in GardenData.CHARMS:
+		if charm.has("cost") and not owns_charm(charm["id"]):
+			wares.append(charm["id"])
+			choices.append("%s, %d ink" % [charm["name"], int(charm["cost"])])
+	if wares.is_empty():
+		_say(npc, [_idle("tansy")])
+		return
+	choices.append("Only looking")
+	var lines: Array[String] = ["Charms! Junk! Mostly charms! Everything in this pack fell off something bigger.", "You can wear two at a time. You have %d ink. What will it be?" % ink]
+	dialogue_requested.emit(npc.display_name, npc.accent, lines, choices, func(index: int) -> void:
+		if index < 0 or index >= wares.size():
+			return
+		buy_charm(wares[index]))
+
+
+func buy_charm(id: String) -> bool:
+	var cost: int = int(GardenData.get_charm(id).get("cost", -1))
+	if cost < 0 or owns_charm(id):
+		return false
+	if ink < cost:
+		ProceduralAudio.play_sfx("silk_deny", 1.0, -8.0)
+		_hud.queue_toast("Not enough ink", "%d more" % (cost - ink))
+		return false
+	ink -= cost
+	_game["ink"] = ink
+	ProceduralAudio.play_sfx("quest", 1.35, -5.0)
+	gain_charm(id)
+	return true
+
+
 func apply_upgrades() -> void:
+	_player.quiet = wears("quiet")
+	_player.jump_scale = 1.16 if wears("spring") else 1.0
+	items.bead_reach = 9.0 if wears("lodestone") else 3.0
+	cricket.unlocked = quest_state("bells") == Quest.DONE
 	_player.puff_known = quest_state("flags") == Quest.DONE
 	_player.speed_scale = float(SaveManager.get_setting("walk_speed", 1.0)) * (1.0 + 0.1 * float(upgrade_level("feet")))
-	_player.glide_fall = [GameConfig.GLIDE_FALL_CAP, 24.0, 18.0, 13.0][upgrade_level("wings")]
+	_player.glide_fall = [GameConfig.GLIDE_FALL_CAP, 24.0, 18.0, 13.0][upgrade_level("wings")] * (0.78 if wears("feather") else 1.0)
 	_player.grip_bonus = float(upgrade_level("hooks")) / 3.0
 	_silk.max_spool = spool_size(upgrade_level("spool"))
 	_silk.set_spool(_silk.spool)
@@ -1075,7 +1340,7 @@ static func spool_size(level: int) -> float:
 # --- Hearts ----------------------------------------------------------------
 
 func max_hearts() -> int:
-	return GameConfig.MAX_HEARTS + upgrade_level("shell")
+	return GameConfig.MAX_HEARTS + upgrade_level("shell") + int(wears("dewbead"))
 
 
 func heal(amount: int) -> void:
@@ -1099,7 +1364,7 @@ func hurt(from: Vector3, reason: String) -> void:
 	trials.cancel()
 	if hearts <= 0:
 		_fainting = 0.0
-		_hud.show_toast("Everything goes dark", "Someone carries you back to camp", 3.5)
+		_hud.show_toast("Everything goes dark", "Someone carries you to the nearest camp", 3.5)
 	else:
 		_hud.show_toast(reason, "%d hearts left. Dew and the camp heal you" % hearts if hearts > 1 else "One heart left. Drink dew or go back to camp", 3.0)
 	_knock(from, 1.0)
@@ -1119,7 +1384,13 @@ func _tick_faint(delta: float) -> void:
 	_hud.fade = clampf(_fainting / 0.9, 0.0, 1.0) if _fainting < 1.4 else clampf((2.6 - _fainting) / 1.0, 0.0, 1.0)
 	if before < 1.4 and _fainting >= 1.4:
 		var camp: Vector2 = LandmarkData.position_of("moss_home")
-		_player.teleport(Vector3(camp.x, _world.sample_height(camp.x, camp.y) + 1.0, camp.y + 2.0))
+		var bed: Vector3 = Vector3(camp.x, _world.sample_height(camp.x, camp.y) + 1.0, camp.y + 2.0)
+		var near: int = wilds.nearest_camp(_player.global_position)
+		if near >= 0 and _player.global_position.distance_to(wilds.get_camp(near)) < _player.global_position.distance_to(bed):
+			bed = wilds.get_camp(near) + Vector3(11.0, 1.0, 5.0)
+		cricket.send_away()
+		wilds.stop_chase()
+		_player.teleport(bed)
 		_world.camera.reset_view_behind_target()
 		items.drop_all()
 		hearts = max_hearts()
@@ -1218,6 +1489,9 @@ func start_gap() -> void:
 	var spout: Vector3 = LandmarkData.SPOUT_END
 	var edge: Vector3 = LandmarkData.table_edge()
 	on_the_gap = true
+	cricket.send_away()
+	events.stop()
+	wilds.stop_chase()
 	_gust_clock = 0.0
 	trials.cancel()
 	items.drop_all()

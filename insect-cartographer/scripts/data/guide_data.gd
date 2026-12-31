@@ -1,8 +1,8 @@
 class_name GuideData
 extends RefCounted
-## The field guide: 36 things to sketch. `moods` lists when each can be found
+## The field guide: 44 things to sketch. `moods` lists when each can be found
 ## (empty means always), using WeatherAtmosphere.Mood values. `on` names
-## a spot from OutlandsBuilder.points when it does not stand on the ground.
+## a spot from the scenery builders' points when it does not stand on the ground.
 
 const MORNING: int = 0
 const NOON: int = 1
@@ -83,6 +83,22 @@ const ENTRIES: Array[Dictionary] = [
 		"hint": "Near the mouth of the Fallen Jar after sundown.", "note": "Wings like a window somebody drew. Golden eyes, very polite."},
 	{"id": "queenant", "name": "Queen of the hill", "move": "still", "on": "queen", "pos": Vector2(-153.0, 153.0), "ink": 30, "moods": [],
 		"hint": "Takes the air at the top of the Ant Hill.", "note": "She asked how many legs I had, and seemed satisfied with the answer."},
+	{"id": "earwig", "name": "Common earwig", "move": "walk", "pos": Vector2(262.0, 116.0), "ink": 24, "moods": [],
+		"hint": "Hurries about outside Boot Town.", "note": "The pincers are for show. She told me so while showing them."},
+	{"id": "honeybee", "name": "Honeybee", "move": "fly", "pos": Vector2(-84.0, -318.0), "ink": 24, "moods": [MORNING, NOON],
+		"hint": "Works in front of the Fallen Hive on fine days.", "note": "She drew me a map by dancing. It was better than mine."},
+	{"id": "antlion", "name": "Antlion", "move": "still", "on": "pit_0", "yaw": 2.4, "reach": 17.0, "pos": Vector2(281.0, 305.0), "ink": 40, "moods": [],
+		"hint": "At the bottom of a funnel in the sand. Draw it from the rim.", "note": "Patience, with jaws. Sketched at arm's length, and I have six."},
+	{"id": "shieldbug", "name": "Green shieldbug", "move": "walk", "pos": Vector2(-272.0, 72.0), "ink": 22, "moods": [],
+		"hint": "Among the fallen leaves by the Old Root.", "note": "Wears a coat of arms and no arms. Smells of trouble."},
+	{"id": "weevil", "name": "Vine weevil", "move": "walk", "pos": Vector2(96.0, 344.0), "ink": 22, "moods": [],
+		"hint": "Plods around the feet of the Stone Gnome.", "note": "It has a very long nose, and it is in everybody's business."},
+	{"id": "cranefly", "name": "Crane fly", "move": "fly", "pos": Vector2(-330.0, 220.0), "ink": 26, "moods": [MORNING, DUSK, RAIN],
+		"hint": "Drifts by the Blue Teacup in damp air.", "note": "All legs. I counted twice, because one of them stayed behind."},
+	{"id": "hawkmoth", "name": "Elephant hawkmoth", "move": "fly", "pos": Vector2(92.0, -316.0), "ink": 30, "moods": [DUSK, NIGHT],
+		"hint": "Comes to the light of the Lantern Pumpkin.", "note": "Pink and green, at midnight, for nobody. I felt underdressed."},
+	{"id": "sexton", "name": "Sexton beetle", "move": "walk", "pos": Vector2(-286.0, -350.0), "ink": 28, "moods": [DUSK, NIGHT, RAIN],
+		"hint": "Keeps late hours near the Great Wheel.", "note": "Buries what nobody else will. Lifted his hat to me. I walked a little faster."},
 ]
 
 

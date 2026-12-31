@@ -19,6 +19,7 @@ var _stone: StandardMaterial3D
 var _brass: StandardMaterial3D
 var _foliage: Material
 var _pebbles: ChunkedScatter
+var _last_focus: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -36,12 +37,14 @@ func apply_settings(quality: int, reduced_motion: bool) -> void:
 	for drop: DewdropNode in _dewdrops:
 		drop.set_reduced_motion(reduced_motion)
 	if _pebbles != null:
-		_pebbles.density = float(GameConfig.get_quality_params(quality)["pebbles"]) / float(_pebbles.total())
+		_pebbles.density = float(GameConfig.get_quality_params(quality)["pebbles"]) / float(GameConfig.get_quality_params(GameConfig.QualityTier.HIGH)["pebbles"])
+		focus(_last_focus, true)
 
 
 ## Thins far pebbles. Called a few times a second with the camera position.
-func focus(at: Vector2) -> void:
-	_pebbles.focus(at)
+func focus(at: Vector2, now: bool = false) -> void:
+	_pebbles.focus(at, now or at.distance_to(_last_focus) > GrassField.FAR_JUMP)
+	_last_focus = at
 
 
 func build_moss_camp(origin: Vector3) -> Node3D:
@@ -311,31 +314,40 @@ static func _wing_normal(p: Vector3) -> Vector3:
 func scatter_micro_props(height_fn: Callable, world_half: float, exclusions: Array[Vector3], mask: ClearMask, seed_val: int) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_val
-	var half: float = world_half - 16.0
-	var most: int = int(GameConfig.get_quality_params(GameConfig.QualityTier.HIGH)["pebbles"])
 	var rock: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_rock(rock, Vector3.ZERO, Vector3(1.0, 0.65, 0.85), 5, Color.WHITE, 8, 5)
-	var transforms: Array[Transform3D] = []
-	var colors: PackedColorArray = PackedColorArray()
-	while transforms.size() < most:
-		var spot: Vector2 = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
-		if mask.is_blocked(spot.x, spot.y):
-			continue
-		var size: float = rng.randf_range(0.35, 1.1)
-		transforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(spot.x, float(height_fn.call(spot.x, spot.y)) + size * 0.2, spot.y)))
-		colors.append(Color("b5aa92").lerp(Color("7f7565"), rng.randf()))
+	var recipe: ChunkedScatter.Recipe = ChunkedScatter.Recipe.new()
+	recipe.mesh = rock.to_mesh()
+	recipe.material = _stone
+	recipe.per_block = GrassField.per_block(int(GameConfig.get_quality_params(GameConfig.QualityTier.HIGH)["pebbles"]))
+	recipe.seed_val = seed_val + 303
+	recipe.sizes = Vector2(0.35, 1.1)
+	recipe.palette = [Color("b5aa92"), Color("9a8f7b"), Color("7f7565")]
+	recipe.clumped = false
+	recipe.lift = 0.0
+	recipe.lift_by_size = 0.2
+	recipe.margin = 1.0
+	recipe.mask = mask
+	recipe.height_fn = height_fn
 	_pebbles = ChunkedScatter.new()
 	_pebbles.name = "Pebbles"
 	_pebbles.far_share = 0.0
 	add_child(_pebbles)
-	_pebbles.build(rock.to_mesh(), _stone, transforms, colors, 1.0)
+	_pebbles.build(recipe)
 	_pebbles.set_shadows(false)
 
-	for i: int in 22:
-		var spot: Vector2 = _free_spot(rng, half, exclusions)
+	# The inner garden keeps its own count, so it stays as it was.
+	_scatter_loose(rng, height_fn, LandmarkData.MID_HALF - 16.0, 0.0, exclusions, Vector3i(22, 18, 12))
+	_scatter_loose(rng, height_fn, world_half - 16.0, LandmarkData.MID_HALF - 16.0, exclusions, Vector3i(44, 36, 26))
+
+
+# Toadstools, twigs and dewdrops between two squares.
+func _scatter_loose(rng: RandomNumberGenerator, height_fn: Callable, half: float, inside: float, exclusions: Array[Vector3], counts: Vector3i) -> void:
+	for i: int in counts.x:
+		var spot: Vector2 = _free_spot(rng, half, exclusions, inside)
 		_build_toadstool(i, Vector3(spot.x, float(height_fn.call(spot.x, spot.y)), spot.y), rng.randf_range(5.0, 12.0), rng)
-	for i: int in 18:
-		var spot: Vector2 = _free_spot(rng, half, exclusions)
+	for i: int in counts.y:
+		var spot: Vector2 = _free_spot(rng, half, exclusions, inside)
 		var angle: float = rng.randf() * TAU
 		var reach: float = rng.randf_range(7.0, 15.0)
 		var line: PackedVector3Array = PackedVector3Array()
@@ -348,12 +360,13 @@ func scatter_micro_props(height_fn: Callable, world_half: float, exclusions: Arr
 		MeshUtils.add_tube(twig, line, PackedFloat32Array([0.7, 0.85, 0.75, 0.45]), 8, Color("5d4632"), Color("8b6d4e"))
 		var stick: StaticBody3D = MeshUtils.add_solid(self, twig.to_mesh(), _matte, "Twig%d" % i, GameConfig.SurfaceType.DRY_WOOD)
 		(stick.get_node(^"Mesh") as MeshInstance3D).visibility_range_end = 140.0
-	for i: int in 12:
-		var spot: Vector2 = _free_spot(rng, half * 0.92, exclusions)
+	for i: int in counts.z:
+		var spot: Vector2 = _free_spot(rng, half * 0.92, exclusions, inside)
 		_add_dew(self, Vector3(spot.x, float(height_fn.call(spot.x, spot.y)) + 1.2, spot.y), rng.randf_range(1.3, 1.9), 0.5, true)
 
 
-## The garden beyond the lawn: far, huge, out of reach.
+## The giants of the garden. The can and the pot stand in the far lands and can
+## be climbed; the table is out of reach.
 func build_garden_giants(height_fn: Callable) -> Node3D:
 	var root: Node3D = _root("GardenGiants", Vector3.ZERO)
 	var edge: Vector3 = LandmarkData.table_edge()
@@ -371,10 +384,11 @@ func build_garden_giants(height_fn: Callable) -> Node3D:
 	# The can stands east of the lawn; its spout reaches back over the grass.
 	var tin: Color = Color("6f9a94")
 	var spout: Vector3 = LandmarkData.SPOUT_END
-	var base: Vector3 = Vector3(430.0, float(height_fn.call(430.0, -250.0)), -250.0)
+	var base: Vector3 = Vector3(LandmarkData.CAN_XZ.x, float(height_fn.call(LandmarkData.CAN_XZ.x, LandmarkData.CAN_XZ.y)), LandmarkData.CAN_XZ.y)
 	var can: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_lathe(can, PackedVector2Array([Vector2(108.0, -20.0), Vector2(112.0, 40.0), Vector2(104.0, 236.0), Vector2(96.0, 250.0), Vector2(0.0, 262.0)]), 32, tin.darkened(0.2), tin.lightened(0.1), base)
-	MeshUtils.add_tube(can, PackedVector3Array([base + Vector3(-90.0, 52.0, 6.0), base.lerp(spout, 0.55) + Vector3(0.0, 40.0, 0.0), spout + Vector3(16.0, -36.0, -1.0), spout + Vector3(0.0, -17.0, 0.0)]), PackedFloat32Array([26.0, 17.0, 11.0, 9.0]), 14, tin.darkened(0.1), tin)
+	var pipe: MeshUtils.Soup = MeshUtils.Soup.new()
+	MeshUtils.add_tube(pipe, PackedVector3Array([base + Vector3(-90.0, 52.0, 6.0), base.lerp(spout, 0.55) + Vector3(0.0, 40.0, 0.0), spout + Vector3(16.0, -36.0, -1.0), spout + Vector3(0.0, -17.0, 0.0)]), PackedFloat32Array([26.0, 17.0, 11.0, 9.0]), 14, tin.darkened(0.1), tin)
 	var handle: PackedVector3Array = PackedVector3Array()
 	var grips: PackedFloat32Array = PackedFloat32Array()
 	for i: int in 11:
@@ -382,15 +396,21 @@ func build_garden_giants(height_fn: Callable) -> Node3D:
 		handle.append(base + Vector3(20.0 - cos(angle) * 84.0, 244.0 + sin(angle) * 118.0, 0.0))
 		grips.append(9.0)
 	MeshUtils.add_tube(can, handle, grips, 10, tin.darkened(0.25), tin.darkened(0.1))
-	_add_giant(root, can, "WateringCan")
+	_add_giant(root, pipe, "WateringSpout")
+	_add_climbable(root, can, "WateringCan", GameConfig.SurfaceType.RUSTED_IRON)
 
 	var ground: float = float(height_fn.call(LandmarkData.POT_XZ.x, LandmarkData.POT_XZ.y))
 	var pot: MeshUtils.Soup = MeshUtils.Soup.new()
 	var rim: float = LandmarkData.POT_RIM_HEIGHT
 	var clay: Color = Color("b8663f")
 	MeshUtils.add_lathe(pot, PackedVector2Array([Vector2(44.0, -12.0), Vector2(62.0, rim - 24.0), Vector2(70.0, rim - 23.0), Vector2(72.0, rim), Vector2(62.0, rim), Vector2(58.0, rim - 14.0), Vector2(0.0, rim - 12.0)]), 30, clay.darkened(0.2), clay.lightened(0.08), Vector3(LandmarkData.POT_XZ.x, ground, LandmarkData.POT_XZ.y))
-	_add_giant(root, pot, "TerracottaPot")
+	_add_climbable(root, pot, "TerracottaPot", GameConfig.SurfaceType.TERRACOTTA)
 	return root
+
+
+func _add_climbable(root: Node3D, soup: MeshUtils.Soup, node_name: String, surface: int) -> void:
+	var body: StaticBody3D = MeshUtils.add_solid(root, soup.to_mesh(), _matte, node_name, surface)
+	(body.get_node(^"Mesh") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_giant(root: Node3D, soup: MeshUtils.Soup, node_name: String) -> void:
@@ -425,7 +445,8 @@ func _build_toadstool(index: int, foot: Vector3, tall: float, rng: RandomNumberG
 	MeshUtils.add_tube(soup, PackedVector3Array([foot + Vector3.DOWN * 0.6, foot + Vector3(tall * 0.05, tall * 0.5, 0.0), foot + Vector3.UP * tall]), PackedFloat32Array([tall * 0.11, tall * 0.075, tall * 0.07]), 9, Color("e4d8bd"), Color("f1e9d4"))
 	MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(tall * 0.06, tall * 0.94), Vector2(cap * 0.95, tall * 0.88), Vector2(cap, tall * 0.96)]), 16, Color("d8c6a2"), Color("e9dcc0"), foot)
 	MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(cap, tall * 0.96), Vector2(cap * 0.78, tall * 1.14), Vector2(cap * 0.4, tall * 1.25), Vector2(0.0, tall * 1.28)]), 16, hue.darkened(0.12), hue, foot)
-	MeshUtils.add_solid(self, soup.to_mesh(), _matte, "Toadstool%d" % index, GameConfig.SurfaceType.DAMP_MOSS)
+	var body: StaticBody3D = MeshUtils.add_solid(self, soup.to_mesh(), _matte, "Toadstool%d" % index, GameConfig.SurfaceType.DAMP_MOSS)
+	(body.get_node(^"Mesh") as MeshInstance3D).visibility_range_end = 190.0
 
 
 func _add_dew(parent: Node3D, pos: Vector3, radius: float, wetness: float, can_pop: bool) -> DewdropNode:
@@ -438,10 +459,11 @@ func _add_dew(parent: Node3D, pos: Vector3, radius: float, wetness: float, can_p
 	return drop
 
 
-static func _free_spot(rng: RandomNumberGenerator, half: float, exclusions: Array[Vector3]) -> Vector2:
-	for i: int in 40:
+## A clear spot in the square `half`, and outside the square `inside`.
+static func _free_spot(rng: RandomNumberGenerator, half: float, exclusions: Array[Vector3], inside: float = 0.0) -> Vector2:
+	for i: int in 60:
 		var spot: Vector2 = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
-		var clear: bool = true
+		var clear: bool = maxf(absf(spot.x), absf(spot.y)) >= inside
 		for circle: Vector3 in exclusions:
 			if spot.distance_to(Vector2(circle.x, circle.y)) < circle.z + 3.0:
 				clear = false

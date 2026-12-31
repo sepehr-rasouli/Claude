@@ -19,19 +19,19 @@ const RAIN_BOX: Vector3 = Vector3(60.0, 44.0, 60.0)
 const PRESETS: Dictionary = {
 	Mood.MORNING_DEW: {"sun": Color(1.0, 0.90, 0.74), "sun_energy": 1.9, "ambient": Color(0.66, 0.76, 0.80), "ambient_energy": 0.62,
 		"top": Color(0.42, 0.64, 0.80), "horizon": Color(0.98, 0.91, 0.74), "hedge": Color(0.45, 0.56, 0.34), "haze": 0.50,
-		"fog": Color(0.90, 0.89, 0.76), "fog_density": 0.0020, "motes": 0.55, "rain": 0.0, "wind": 0.75, "wet": 0.25},
+		"fog": Color(0.90, 0.89, 0.76), "fog_density": 0.0013, "motes": 0.55, "rain": 0.0, "wind": 0.75, "wet": 0.25},
 	Mood.GOLDEN_NOON: {"sun": Color(1.0, 0.95, 0.82), "sun_energy": 2.2, "ambient": Color(0.72, 0.78, 0.76), "ambient_energy": 0.66,
 		"top": Color(0.32, 0.58, 0.82), "horizon": Color(0.94, 0.92, 0.80), "hedge": Color(0.38, 0.52, 0.26), "haze": 0.32,
-		"fog": Color(0.86, 0.89, 0.80), "fog_density": 0.0012, "motes": 1.0, "rain": 0.0, "wind": 1.0, "wet": 0.0},
+		"fog": Color(0.86, 0.89, 0.80), "fog_density": 0.0008, "motes": 1.0, "rain": 0.0, "wind": 1.0, "wet": 0.0},
 	Mood.AMBER_DUSK: {"sun": Color(1.0, 0.66, 0.36), "sun_energy": 1.9, "ambient": Color(0.62, 0.56, 0.66), "ambient_energy": 0.60,
 		"top": Color(0.42, 0.44, 0.66), "horizon": Color(1.0, 0.72, 0.44), "hedge": Color(0.40, 0.34, 0.26), "haze": 0.45,
-		"fog": Color(0.95, 0.72, 0.50), "fog_density": 0.0020, "motes": 0.8, "rain": 0.0, "wind": 0.6, "wet": 0.0},
+		"fog": Color(0.95, 0.72, 0.50), "fog_density": 0.0013, "motes": 0.8, "rain": 0.0, "wind": 0.6, "wet": 0.0},
 	Mood.PASSING_MIST: {"sun": Color(0.84, 0.88, 0.90), "sun_energy": 0.70, "ambient": Color(0.70, 0.77, 0.80), "ambient_energy": 0.85,
 		"top": Color(0.62, 0.70, 0.74), "horizon": Color(0.82, 0.86, 0.84), "hedge": Color(0.52, 0.60, 0.52), "haze": 0.75,
-		"fog": Color(0.78, 0.83, 0.82), "fog_density": 0.0060, "motes": 0.1, "rain": 1.0, "wind": 1.35, "wet": 1.0},
+		"fog": Color(0.78, 0.83, 0.82), "fog_density": 0.0042, "motes": 0.1, "rain": 1.0, "wind": 1.35, "wet": 1.0},
 	Mood.FIREFLY_NIGHT: {"sun": Color(0.56, 0.68, 1.0), "sun_energy": 0.85, "ambient": Color(0.34, 0.43, 0.66), "ambient_energy": 0.80,
 		"top": Color(0.05, 0.08, 0.20), "horizon": Color(0.17, 0.24, 0.42), "hedge": Color(0.05, 0.09, 0.12), "haze": 0.25,
-		"fog": Color(0.13, 0.20, 0.34), "fog_density": 0.0030, "motes": 0.35, "rain": 0.0, "wind": 0.45, "wet": 0.2},
+		"fog": Color(0.13, 0.20, 0.34), "fog_density": 0.0020, "motes": 0.35, "rain": 0.0, "wind": 0.45, "wet": 0.2},
 }
 
 var _sun: DirectionalLight3D

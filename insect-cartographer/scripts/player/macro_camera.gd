@@ -124,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	_frame_state(delta)
 	var blend: float = MathNoise.damp(5.0, delta)
 	_view_up = (Quaternion.IDENTITY.slerp(MathNoise.arc(_view_up, _goal_up()), blend) * _view_up).normalized()
-	var goal_focus: Vector3 = _target.global_position + _target.current_up * 1.2
+	var goal_focus: Vector3 = _target.global_position + _target.current_up * (3.6 if _target.mounted else 1.2)
 	_focus = _focus.lerp(goal_focus, MathNoise.damp(16.0, delta))
 	_apply_transform(delta)
 
@@ -172,6 +172,8 @@ func _frame_state(delta: float) -> void:
 			_goal_dist = DIST_SURVEY
 			goal_fov = FOV_SURVEY
 			goal_shoulder = 1.5
+	if _target.mounted:
+		_goal_dist += 5.0
 	fov = lerpf(fov, goal_fov, MathNoise.damp(3.5, delta))
 	_shoulder = lerpf(_shoulder, goal_shoulder, MathNoise.damp(5.0, delta))
 	_underside = lerpf(_underside, clampf(-_target.current_up.y, 0.0, 1.0), MathNoise.damp(4.0, delta))

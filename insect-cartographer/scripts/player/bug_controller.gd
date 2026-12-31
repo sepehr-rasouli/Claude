@@ -9,6 +9,7 @@ signal dew_splashed(amount: float)
 signal rescued
 signal jumped
 signal puffed
+signal dismounted
 
 enum MoveState { SURFACE, SILK_WALK, AIRBORNE, RAPPEL, SURVEY, TUCK }
 
@@ -27,6 +28,11 @@ const PUFF_SPEED: float = 62.0
 const PUFF_LIFT: float = 50.0
 ## How much faster silk runs when it slopes down.
 const ZIP_BOOST: float = 2.4
+# The cricket's share.
+const RIDE_SPEED: float = 2.5
+const RIDE_JUMP: float = 1.35
+## Pip refuses anything steeper than this.
+const RIDE_SLOPE: float = 0.5
 const SHADOW_REACH: float = 130.0
 
 var move_state: MoveState = MoveState.AIRBORNE
@@ -52,6 +58,13 @@ var tuck_time: float = 0.0
 var still_time: float = 0.0
 ## The bombardier trick: one burst per jump, learned from Cinder.
 var puff_known: bool = false
+## Riding a cricket: faster and higher, but only on open ground.
+var mounted: bool = false
+## How far the rider sits above the ground, set by the cricket's gait.
+var saddle_lift: float = 3.1
+## Set by charms.
+var jump_scale: float = 1.0
+var quiet: bool = false
 ## Millimetres slid down sloping silk since the last read.
 var zip_distance: float = 0.0
 ## What the feet are on, or null. Moving ground uses it to carry the beetle.
@@ -177,7 +190,26 @@ func set_paint(colors: Array) -> void:
 	_rig.set_paint(colors)
 
 
+func mount() -> void:
+	mounted = true
+
+
+func dismount() -> void:
+	if not mounted:
+		return
+	mounted = false
+	_rig_pos = global_position
+	dismounted.emit()
+
+
+## Where the cricket stands under its rider.
+func get_saddle() -> Transform3D:
+	return Transform3D(_rig_basis, _rig_pos - current_up * GameConfig.GROUND_CLEARANCE)
+
+
 func walk_speed() -> float:
+	if mounted:
+		return GameConfig.PLAYER_WALK_SPEED * speed_scale * RIDE_SPEED
 	return GameConfig.PLAYER_WALK_SPEED * speed_scale * (0.45 if sneaking else 1.0)
 
 
@@ -193,6 +225,7 @@ func is_sheltered(reach: float = 70.0) -> bool:
 
 ## Throws the beetle into the air: bounces, knocks and gusts.
 func launch(new_velocity: Vector3, lock: float = 0.18) -> void:
+	dismount()
 	_thread.visible = false
 	_line = null
 	_silk_lock = 0.5
@@ -234,6 +267,7 @@ func force_rescue() -> void:
 
 
 func teleport(pos: Vector3) -> void:
+	dismount()
 	_silk_lock = 0.0
 	velocity = Vector3.ZERO
 	_line = null
@@ -354,6 +388,8 @@ func _tick_surface(delta: float) -> void:
 			return
 	if _move_amount > 0.05:
 		current_fwd = _turn_toward(current_fwd, _move_dir, 13.0, delta)
+	if mounted and _normal.y < RIDE_SLOPE:
+		dismount()
 	if _normal.y > 0.82 and slick <= 0.0:
 		_safe_point = global_position
 
@@ -410,7 +446,7 @@ func _jump() -> void:
 	var push: Vector3 = Vector3.UP
 	if move_state == MoveState.SURFACE and _normal.y < 0.7:
 		push = (_normal + Vector3.UP * 0.7).normalized() if _normal.y > -0.3 else _normal * 0.35
-	velocity = push * GameConfig.JUMP_UP_IMPULSE + _move_dir * (_move_amount * GameConfig.JUMP_FWD_IMPULSE) + velocity * 0.25
+	velocity = push * (GameConfig.JUMP_UP_IMPULSE * jump_scale * (RIDE_JUMP if mounted else 1.0)) + _move_dir * (_move_amount * GameConfig.JUMP_FWD_IMPULSE) + velocity * 0.25
 	_latch_lock = GameConfig.JUMP_RELATCH_LOCK
 	_silk_lock = GameConfig.DETACH_RELATCH_LOCK
 	if _line != null and is_instance_valid(_line) and _silk != null:
@@ -439,8 +475,10 @@ func _tick_air(delta: float) -> void:
 		velocity.y = minf(velocity.y + GLIDE_BRAKE * delta, -cap)
 	if gliding and updraft > 0.0:
 		velocity.y = move_toward(velocity.y, updraft, (GameConfig.GRAVITY_ACCEL + 160.0) * delta)
-	var air_speed: float = GameConfig.GLIDE_SPEED if gliding or float_time > 0.0 else GameConfig.PLAYER_WALK_SPEED
-	var steer: Vector3 = _move_dir * (_move_amount * air_speed * speed_scale)
+	var air_speed: float = (GameConfig.GLIDE_SPEED if gliding or float_time > 0.0 else GameConfig.PLAYER_WALK_SPEED) * speed_scale
+	if mounted:
+		air_speed = walk_speed()
+	var steer: Vector3 = _move_dir * (_move_amount * air_speed)
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).lerp(steer, MathNoise.damp(4.0 if gliding else 3.0, delta))
 	if gliding:
 		flat += WindSystem.sample_wind(global_position) * (26.0 * delta)
@@ -720,6 +758,8 @@ func _set_state(next: MoveState) -> void:
 		_survey_progress = 0.0
 		ProceduralAudio.set_pen_scratch_active(false)
 	move_state = next
+	if mounted and next in [MoveState.SILK_WALK, MoveState.RAPPEL, MoveState.TUCK]:
+		dismount()
 	if next != MoveState.TUCK:
 		tuck_time = 0.0
 	if next == MoveState.SURFACE:
@@ -770,12 +810,12 @@ func _update_presentation(delta: float) -> void:
 	_rig_pos = _rig_pos.lerp(global_position, MathNoise.damp(32.0, delta))
 	if _rig_pos.distance_squared_to(global_position) > 16.0:
 		_rig_pos = global_position
-	_rig.global_transform = Transform3D(_rig_basis, _rig_pos)
+	_rig.global_transform = Transform3D(_rig_basis, _rig_pos + (_rig_basis.y * saddle_lift if mounted else Vector3.ZERO))
 	_rig.reduced_motion = reduced_motion
 	_rig.on_line = move_state == MoveState.SILK_WALK or (move_state == MoveState.SURVEY and _survey_from == MoveState.SILK_WALK)
 	var on_feet: bool = move_state == MoveState.SURFACE or move_state == MoveState.SILK_WALK or move_state == MoveState.SURVEY
 	_rig.tucked = move_state == MoveState.TUCK
-	if _rig.update_rig(delta, velocity.length(), on_feet or move_state == MoveState.TUCK, is_gliding() or float_time > 0.0, wetness):
+	if _rig.update_rig(delta, 0.0 if mounted else velocity.length(), on_feet or move_state == MoveState.TUCK, is_gliding() or float_time > 0.0, wetness):
 		ProceduralAudio.play_footstep(surface_type, 0.45)
 	_place_shadow()
 	var sheltered: float = clampf(-_normal.y, 0.0, 1.0) * 0.8

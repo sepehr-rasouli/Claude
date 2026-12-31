@@ -1,12 +1,13 @@
 class_name LandmarkData
 extends RefCounted
 ## The one registry of places. Two scales share a world measured in millimetres:
-## the lawn's landmarks are playable and chartable (seven inside the old lawn,
-## six in the outer lands), and the garden giants beyond them are scenery.
+## the landmarks are playable and chartable (seven inside the first lawn, six in
+## the outer lands, eight in the far garden), and the garden giants tower over them.
 
-const WORLD_HALF: float = 240.0
-## Where the first version of the lawn ended. Old saves are converted from it.
+const WORLD_HALF: float = 480.0
+## Where earlier versions of the lawn ended. Old saves are converted from them.
 const OLD_HALF: float = 140.0
+const MID_HALF: float = 240.0
 const SPAWN: Vector2 = Vector2(0.0, 0.0)
 
 const CAP_RAMP_BASE: Vector2 = Vector2(30.0, -22.0)
@@ -41,12 +42,34 @@ const LANDMARKS: Array[Dictionary] = [
 		"note": "Forty thousand people and not one door."},
 	{"id": "fallen_jar", "kind": "glass_jar", "prop": "FallenJar", "title": "The Fallen Jar", "pos": Vector2(172.0, -172.0), "flat": 34.0, "accent": Color("a9d6d8"), "outer": true,
 		"note": "Weather stops at the glass. An archive needs that."},
+	{"id": "boot_town", "kind": "boot", "prop": "BootTown", "title": "Boot Town", "pos": Vector2(345.0, 34.0), "flat": 66.0, "accent": Color("4f86a8"), "far": true,
+		"note": "A whole street inside one lost boot. The rent is reasonable."},
+	{"id": "sandpit", "kind": "sand", "prop": "Sandpit", "title": "The Great Sandpit", "pos": SAND, "flat": 24.0, "accent": Color("dcb765"), "far": true,
+		"note": "A desert with a castle. Walk around the funnels, not into them."},
+	{"id": "stone_gnome", "kind": "gnome", "prop": "StoneGnome", "title": "The Stone Gnome", "pos": Vector2(48.0, 388.0), "flat": 44.0, "accent": Color("b0584a"), "far": true,
+		"note": "He has never answered a single question. A good listener."},
+	{"id": "blue_teacup", "kind": "teacup", "prop": "BlueTeacup", "title": "The Blue Teacup", "pos": Vector2(-392.0, 246.0), "flat": 52.0, "accent": Color("5f8fd0"), "far": true,
+		"note": "Rain, steeped for a season. The bath of kings."},
+	{"id": "old_root", "kind": "stump", "prop": "OldRoot", "title": "The Old Root", "pos": Vector2(-374.0, 24.0), "flat": 62.0, "accent": Color("9a6f45"), "far": true,
+		"note": "I counted eighty rings before it got dark."},
+	{"id": "great_wheel", "kind": "wheel", "prop": "GreatWheel", "title": "The Great Wheel", "pos": Vector2(-350.0, -340.0), "flat": 40.0, "accent": Color("8b96a3"), "far": true,
+		"note": "Twenty roads, all of them to the middle."},
+	{"id": "fallen_hive", "kind": "hive", "prop": "FallenHive", "title": "The Fallen Hive", "pos": Vector2(-120.0, -372.0), "flat": 44.0, "accent": Color("e3a02f"), "far": true,
+		"note": "Six walls to a room. Bees do not waste a corner."},
+	{"id": "lantern_pumpkin", "kind": "pumpkin", "prop": "LanternPumpkin", "title": "The Lantern Pumpkin", "pos": Vector2(120.0, -384.0), "flat": 54.0, "accent": Color("ef8432"), "far": true,
+		"note": "It grins at everyone. Inside, it is only warm."},
 ]
 
 ## The pond: centre, shore radius and water level.
 const POND: Vector2 = Vector2(180.0, 34.0)
 const POND_RADIUS: float = 46.0
 const POND_LEVEL: float = 0.0
+## The sandpit, and its antlion funnels as (dx, dz) from the centre.
+const SAND: Vector2 = Vector2(335.0, 335.0)
+const SAND_RADIUS: float = 104.0
+const PITS: Array[Vector2] = [Vector2(-54.0, -30.0), Vector2(46.0, -48.0), Vector2(56.0, 34.0), Vector2(-36.0, 56.0)]
+const PIT_RADIUS: float = 19.0
+const PIT_DEPTH: float = 11.0
 const HILL_HEIGHT: float = 26.0
 const HILL_RADIUS: float = 48.0
 
@@ -56,6 +79,7 @@ const SPOUT_END: Vector3 = Vector3(50.0, 345.0, -185.0)
 const SPOUT_GAP: float = 123.15
 const POT_XZ: Vector2 = Vector2(-260.0, 370.0)
 const POT_RIM_HEIGHT: float = 82.0
+const CAN_XZ: Vector2 = Vector2(430.0, -250.0)
 
 
 static func ids() -> PackedStringArray:
@@ -80,6 +104,11 @@ static func is_outer(id: String) -> bool:
 	return get_entry(id).get("outer", false)
 
 
+## 0 for the first lawn, 1 for the outer lands, 2 for the far garden.
+static func ring_of(id: String) -> int:
+	return 2 if get_entry(id).get("far", false) else int(is_outer(id))
+
+
 static func is_curio(id: String) -> bool:
 	return get_entry(id).get("kind", "") == "curio"
 
@@ -98,6 +127,9 @@ static func exclusions() -> Array[Vector3]:
 		var pos: Vector2 = entry["pos"]
 		out.append(Vector3(pos.x, pos.y, float(entry["flat"]) * 0.86))
 	out.append(Vector3(POND.x, POND.y, POND_RADIUS * 1.12))
+	out.append(Vector3(SAND.x, SAND.y, SAND_RADIUS * 0.93))
+	out.append(Vector3(POT_XZ.x, POT_XZ.y, 74.0))
+	out.append(Vector3(CAN_XZ.x, CAN_XZ.y, 114.0))
 	var hill: Vector2 = position_of("ant_hill")
 	out.append(Vector3(hill.x, hill.y, HILL_RADIUS * 0.72))
 	return out

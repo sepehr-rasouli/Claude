@@ -9,7 +9,11 @@ const WORLD_HALF: float = LandmarkData.WORLD_HALF
 const MAP_REFRESH: float = 0.2
 const EXPLORE_RADIUS: float = 24.0
 const SPAWN_FACING: float = -0.9
-const TERRAIN_BLOCKS: int = 6
+const TERRAIN_BLOCKS: int = 12
+const SAND_LEVEL: float = 1.0
+const NEARBY_SIDE: int = 12
+
+static var _nearby: Array[Array] = []
 
 var player: BugController
 var camera: MacroCamera
@@ -52,7 +56,7 @@ func _ready() -> void:
 # --- For subclasses --------------------------------------------------------
 
 func _terrain_res() -> int:
-	return 84
+	return 168
 
 
 func _build_scenery() -> void:
@@ -109,12 +113,44 @@ func sample_height(x: float, z: float) -> float:
 
 # --- Terrain ---------------------------------------------------------------
 
+# Every row is independent, so all processor cores share the work.
 func _build_heights() -> void:
-	var res: int = _terrain_res()
-	_heights.resize((res + 1) * (res + 1))
-	for z: int in res + 1:
-		for x: int in res + 1:
-			_heights[z * (res + 1) + x] = _shape_height(_grid_coord(x), _grid_coord(z))
+	_sort_landmarks()
+	var row: int = _terrain_res() + 1
+	var rows: Array[PackedFloat32Array] = []
+	rows.resize(row)
+	_share_rows(func(z: int) -> void:
+		var line: PackedFloat32Array = PackedFloat32Array()
+		line.resize(row)
+		for x: int in row:
+			line[x] = _shape_height(_grid_coord(x), _grid_coord(z))
+		rows[z] = line)
+	_heights.clear()
+	for line: PackedFloat32Array in rows:
+		_heights.append_array(line)
+
+
+func _share_rows(work: Callable) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, _terrain_res() + 1, -1, true, "Terrain"))
+
+
+# Which landmarks can shape each 100 mm square, so a point asks only those.
+static func _sort_landmarks() -> void:
+	if not _nearby.is_empty():
+		return
+	for i: int in NEARBY_SIDE * NEARBY_SIDE:
+		var middle: Vector2 = (Vector2(float(i % NEARBY_SIDE), float(i / NEARBY_SIDE)) + Vector2.ONE * (0.5 - float(NEARBY_SIDE) * 0.5)) * 100.0
+		var near: Array[Dictionary] = []
+		for entry: Dictionary in LandmarkData.LANDMARKS:
+			if middle.distance_to(entry["pos"]) < float(entry["flat"]) * 1.55 + 71.0:
+				near.append(entry)
+		_nearby.append(near)
+
+
+static func _landmarks_near(x: float, z: float) -> Array:
+	var cx: int = floori(x / 100.0) + NEARBY_SIDE / 2
+	var cz: int = floori(z / 100.0) + NEARBY_SIDE / 2
+	return _nearby[cz * NEARBY_SIDE + cx] if cx >= 0 and cz >= 0 and cx < NEARBY_SIDE and cz < NEARBY_SIDE else []
 
 
 func _grid_coord(i: int) -> float:
@@ -132,7 +168,7 @@ static func _shape_height(x: float, z: float) -> float:
 	var h: float = _rolling(x, z)
 	var spawn_blend: float = 1.0 - smoothstep(5.0, 16.0, Vector2(x, z).length())
 	h = lerpf(h, _rolling(0.0, 0.0), spawn_blend)
-	for entry: Dictionary in LandmarkData.LANDMARKS:
+	for entry: Dictionary in _landmarks_near(x, z):
 		var pos: Vector2 = entry["pos"]
 		var flat: float = entry["flat"]
 		var gap: float = Vector2(x - pos.x, z - pos.y).length()
@@ -140,8 +176,8 @@ static func _shape_height(x: float, z: float) -> float:
 			h = lerpf(h, _rolling(pos.x, pos.y), 1.0 - smoothstep(flat * 0.8, flat * 1.55, gap))
 	h = _shape_regions(x, z, h)
 	var edge: float = maxf(absf(x), absf(z)) / WORLD_HALF
-	h += 22.0 * smoothstep(0.87, 1.0, edge)
-	return lerpf(h, 4.0 + (MathNoise.fbm2(x * 0.006, z * 0.006, 3, 9) - 0.5) * 60.0, smoothstep(1.0, 2.2, edge))
+	h += 22.0 * smoothstep(0.93, 1.0, edge)
+	return lerpf(h, 4.0 + (MathNoise.fbm2(x * 0.006, z * 0.006, 3, 9) - 0.5) * 60.0, smoothstep(1.0, 1.7, edge))
 
 
 static func _shape_regions(x: float, z: float, base: float) -> float:
@@ -154,7 +190,23 @@ static func _shape_regions(x: float, z: float, base: float) -> float:
 	h -= 7.0 * (1.0 - smoothstep(18.0, 52.0, hollow))
 	var hill: float = Vector2(x, z).distance_to(LandmarkData.position_of("ant_hill"))
 	h += LandmarkData.HILL_HEIGHT * (1.0 - smoothstep(5.0, LandmarkData.HILL_RADIUS, hill)) - 5.0 * (1.0 - smoothstep(0.0, 8.0, hill))
-	return h
+	return _shape_sand(x, z, h)
+
+
+# Dunes in the box of the old sandpit, and the funnels the antlions dug.
+static func _shape_sand(x: float, z: float, base: float) -> float:
+	var at: Vector2 = Vector2(x, z) - LandmarkData.SAND
+	var out: float = at.length() / LandmarkData.SAND_RADIUS
+	if out > 1.2:
+		return base
+	var dune: float = SAND_LEVEL + 3.4 * sin(at.x * 0.085 + 1.6 * sin(at.y * 0.031)) + 1.6 * sin(at.y * 0.12 + at.x * 0.04)
+	dune = lerpf(SAND_LEVEL, dune, smoothstep(18.0, 40.0, at.length()))
+	for pit: Vector2 in LandmarkData.PITS:
+		var gap: float = at.distance_to(pit) / LandmarkData.PIT_RADIUS
+		if gap < 1.5:
+			dune = lerpf(SAND_LEVEL + 1.8, dune, smoothstep(0.95, 1.5, gap))
+			dune -= (LandmarkData.PIT_DEPTH + 1.8) * (1.0 - clampf(gap, 0.0, 1.0))
+	return lerpf(dune, base, smoothstep(0.92, 1.2, out))
 
 
 # Normals and colours are worked out once per grid point, then shared by every
@@ -166,13 +218,19 @@ func _build_terrain() -> void:
 	var grid: PackedVector3Array = PackedVector3Array()
 	var grid_normals: PackedVector3Array = PackedVector3Array()
 	var grid_colors: PackedColorArray = PackedColorArray()
-	for z: int in row:
+	var masks: Array[PackedColorArray] = []
+	masks.resize(row)
+	_share_rows(func(z: int) -> void:
+		var line: PackedColorArray = PackedColorArray()
+		line.resize(row)
 		for x: int in row:
-			var wx: float = _grid_coord(x)
-			var wz: float = _grid_coord(z)
-			grid.append(Vector3(wx, _heights[z * row + x], wz))
+			line[x] = _terrain_mask(_grid_coord(x), _grid_coord(z))
+		masks[z] = line)
+	for z: int in row:
+		grid_colors.append_array(masks[z])
+		for x: int in row:
+			grid.append(Vector3(_grid_coord(x), _heights[z * row + x], _grid_coord(z)))
 			grid_normals.append(_grid_normal(x, z))
-			grid_colors.append(_terrain_mask(wx, wz))
 	var fallback: StandardMaterial3D = StandardMaterial3D.new()
 	fallback.albedo_color = Color("6f8a45")
 	fallback.roughness = 0.95
@@ -224,10 +282,10 @@ static func _terrain_normal(x: float, z: float) -> Vector3:
 	return Vector3(_shape_height(x - e, z) - _shape_height(x + e, z), 2.0 * e, _shape_height(x, z - e) - _shape_height(x, z + e)).normalized()
 
 
-## Red is moss, green is bare soil, blue is shade.
+## Red is moss, green is bare soil, blue is shade, missing alpha is sand.
 static func _terrain_mask(x: float, z: float) -> Color:
 	var soil: float = smoothstep(0.52, 0.72, MathNoise.fbm2(x * 0.03 + 40.0, z * 0.03, 3, 21)) * 0.75
-	for entry: Dictionary in LandmarkData.LANDMARKS:
+	for entry: Dictionary in _landmarks_near(x, z):
 		var pos: Vector2 = entry["pos"]
 		var d: float = Vector2(x - pos.x, z - pos.y).length() / float(entry["flat"])
 		soil = maxf(soil, (1.0 - smoothstep(0.55, 1.1, d)) * 0.72)
@@ -235,14 +293,19 @@ static func _terrain_mask(x: float, z: float) -> Color:
 	soil = maxf(soil, 1.0 - smoothstep(1.02, 1.22, at.distance_to(LandmarkData.POND) / LandmarkData.POND_RADIUS))
 	soil = maxf(soil, 1.0 - smoothstep(0.6, 1.0, at.distance_to(LandmarkData.position_of("ant_hill")) / LandmarkData.HILL_RADIUS))
 	var shade: float = 0.55 * (1.0 - smoothstep(20.0, 62.0, at.distance_to(LandmarkData.position_of("mushroom_hollow"))))
-	return Color(1.0 - soil, soil, shade)
+	for spot: Vector3 in [Vector3(LandmarkData.POT_XZ.x, LandmarkData.POT_XZ.y, 70.0), Vector3(LandmarkData.CAN_XZ.x, LandmarkData.CAN_XZ.y, 108.0)]:
+		soil = maxf(soil, 1.0 - smoothstep(0.9, 1.25, at.distance_to(Vector2(spot.x, spot.y)) / spot.z))
+	var root: float = at.distance_to(LandmarkData.position_of("old_root"))
+	soil = maxf(soil, 0.8 * (1.0 - smoothstep(60.0, 110.0, root)))
+	shade = maxf(shade, 0.4 * (1.0 - smoothstep(48.0, 104.0, root)))
+	return Color(1.0 - soil, soil, shade, smoothstep(0.9, 1.12, at.distance_to(LandmarkData.SAND) / LandmarkData.SAND_RADIUS))
 
 
 # Decorative ground from the playable edge to the end of the basin. Its inner
 # ring reuses the terrain's border vertices, so there is no seam.
 func _build_skirt() -> void:
 	var res: int = _terrain_res()
-	var rings: Array[float] = [1.0, 1.12, 1.35, 1.75, 2.4, GameConfig.BASIN_HALF_EXTENT / WORLD_HALF]
+	var rings: Array[float] = [1.0, 1.06, 1.18, 1.36, 1.6, GameConfig.BASIN_HALF_EXTENT / WORLD_HALF]
 	var border: PackedVector2Array = PackedVector2Array()
 	for i: int in res:
 		border.append(Vector2(_grid_coord(i), -WORLD_HALF))
@@ -390,12 +453,14 @@ func _restore_progress() -> void:
 # would hang in the air.
 func _lines_still_standing(explored: String) -> Array[Dictionary]:
 	var records: Array[Dictionary] = SaveManager.get_silk_lines()
-	if not HerbariumMap.is_old_page(explored):
+	var rim: float = HerbariumMap.page_half(explored)
+	if rim >= WORLD_HALF:
 		return records
+	rim *= 0.74 if rim <= LandmarkData.OLD_HALF else 0.86
 	return records.filter(func(record: Dictionary) -> bool:
 		for end: String in ["a", "b"]:
 			var at: Variant = record.get(end)
-			if at is Array and (at as Array).size() == 3 and maxf(absf(float(at[0])), absf(float(at[2]))) > LandmarkData.OLD_HALF * 0.74:
+			if at is Array and (at as Array).size() == 3 and maxf(absf(float(at[0])), absf(float(at[2]))) > rim:
 				return false
 		return true)
 

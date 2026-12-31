@@ -12,17 +12,21 @@ const FLOWER_TINTS: Array[Color] = [Color("f4c542"), Color("ef8fb0"), Color("f7f
 
 ## Warm air rises here. Glide in to be lifted.
 const UPDRAFTS: Array[Vector2] = [Vector2(28.0, -52.0), Vector2(-74.0, -4.0), Vector2(72.0, 58.0), Vector2(-14.0, 96.0),
-	Vector2(-128.0, -46.0), Vector2(118.0, -58.0), Vector2(-66.0, -146.0), Vector2(100.0, 176.0), Vector2(-112.0, 118.0)]
+	Vector2(-128.0, -46.0), Vector2(118.0, -58.0), Vector2(-66.0, -146.0), Vector2(100.0, 176.0), Vector2(-112.0, 118.0),
+	Vector2(262.0, 54.0), Vector2(180.0, 372.0), Vector2(-150.0, 262.0), Vector2(-290.0, 84.0), Vector2(-286.0, -262.0), Vector2(-30.0, -330.0), Vector2(206.0, -330.0)]
 const THISTLEDOWN: Array[Vector2] = [Vector2(-34.0, -74.0), Vector2(88.0, 16.0), Vector2(-66.0, 66.0), Vector2(4.0, 100.0), Vector2(66.0, -88.0),
-	Vector2(126.0, 10.0), Vector2(-124.0, 14.0), Vector2(60.0, -186.0), Vector2(-60.0, 196.0), Vector2(130.0, 150.0)]
+	Vector2(126.0, 10.0), Vector2(-124.0, 14.0), Vector2(60.0, -186.0), Vector2(-60.0, 196.0), Vector2(130.0, 150.0),
+	Vector2(240.0, -10.0), Vector2(150.0, 262.0), Vector2(-10.0, 440.0), Vector2(-350.0, 170.0), Vector2(-330.0, -190.0), Vector2(60.0, -300.0)]
 
 const SEEDS: Array[Vector2] = [Vector2(20.0, -10.0), Vector2(29.0, -46.0), Vector2(14.0, -34.0), Vector2(43.0, -12.0), Vector2(66.0, -50.0), Vector2(0.0, -24.0)]
 const LETTER_PLACES: Array[String] = ["bottle_cap_ridge", "bark_overhang", "thistle_top"]
 const LANTERNS: Array[Vector2] = [Vector2(-32.0, 2.0), Vector2(-16.0, -26.0), Vector2(-36.0, -46.0), Vector2(-66.0, 8.0), Vector2(-24.0, 24.0)]
 const LARVAE: Array[Vector2] = [Vector2(58.0, 78.0), Vector2(8.0, 52.0), Vector2(44.0, 24.0), Vector2(74.0, 26.0)]
-const SPIDER_DENS: Array[Vector2] = [Vector2(82.0, 78.0), Vector2(-88.0, -76.0), Vector2(150.0, 176.0), Vector2(-140.0, -164.0)]
+const SPIDER_DENS: Array[Vector2] = [Vector2(82.0, 78.0), Vector2(-88.0, -76.0), Vector2(150.0, 176.0), Vector2(-140.0, -164.0),
+	Vector2(420.0, 170.0), Vector2(-130.0, 430.0), Vector2(-420.0, 370.0), Vector2(-440.0, -80.0), Vector2(230.0, -440.0)]
 
 ## Ring courses. Points are (x, height above the lawn, z).
+const GROUND_TRIALS: Array[int] = [0, 4, 7, 8]
 const TRIALS: Array[Dictionary] = [
 	{"id": "dash", "name": "Clover dash", "text": "Run through every ring", "limit": 30.0, "gold": 6.0, "silver": 9.0,
 		"rings": [Vector3(-6.0, 2.2, 12.0), Vector3(-15.0, 2.2, 22.0), Vector3(-14.0, 2.2, 36.0), Vector3(-1.0, 2.2, 42.0), Vector3(13.0, 2.2, 40.0), Vector3(17.0, 2.2, 52.0), Vector3(8.0, 2.2, 64.0)]},
@@ -36,6 +40,12 @@ const TRIALS: Array[Dictionary] = [
 		"rings": [Vector3(-22.0, 2.2, 182.0), Vector3(-6.0, 2.2, 192.0), Vector3(12.0, 2.2, 202.0), Vector3(20.0, 2.2, 186.0), Vector3(36.0, 2.2, 172.0), Vector3(58.0, 2.2, 192.0), Vector3(86.0, 2.2, 186.0)]},
 	{"id": "hollow", "name": "Cap to cap", "text": "Down from the elder cap through the hollow", "limit": 40.0, "gold": 7.0, "silver": 11.0,
 		"rings": [Vector3(-9.0, 54.0, -172.0), Vector3(3.0, 42.0, -161.0), Vector3(14.0, 26.0, -150.0), Vector3(-6.0, 12.0, -140.0), Vector3(-30.0, 2.4, -146.0)]},
+	{"id": "gnome", "name": "Off the hat", "text": "Jump from the gnome's hat and glide the rings", "limit": 30.0, "gold": 7.0, "silver": 10.0,
+		"rings": [Vector3(66.0, 171.0, 389.0), Vector3(68.0, 141.0, 354.0), Vector3(60.0, 110.0, 320.0), Vector3(44.0, 78.0, 290.0), Vector3(28.0, 46.0, 259.0), Vector3(30.0, 14.0, 226.0)]},
+	{"id": "dunes", "name": "Dune run", "text": "Round the funnels. Bring a cricket", "limit": 60.0, "gold": 14.0, "silver": 20.0,
+		"rings": [Vector3(253.0, 2.8, 355.0), Vector3(251.0, 2.8, 315.0), Vector3(269.0, 2.8, 271.0), Vector3(319.0, 2.8, 263.0), Vector3(353.0, 2.8, 273.0), Vector3(415.0, 2.8, 293.0), Vector3(423.0, 2.8, 335.0), Vector3(405.0, 2.8, 393.0), Vector3(339.0, 2.8, 407.0)]},
+	{"id": "roots", "name": "Root rounds", "text": "Once around the Old Root, over every root", "limit": 60.0, "gold": 15.0, "silver": 21.0,
+		"rings": [Vector3(-301.0, 4.5, 51.0), Vector3(-335.0, 4.5, 91.0), Vector3(-387.5, 4.5, 100.8), Vector3(-433.8, 4.5, 74.1), Vector3(-452.0, 4.5, 24.0), Vector3(-433.8, 4.5, -26.1), Vector3(-387.5, 4.5, -52.8), Vector3(-335.0, 4.5, -43.0)]},
 ]
 
 ## Leaves on the pond, as (dx, dz, radius) from its centre. SINKERS go under
@@ -56,7 +66,8 @@ const SONG_CAPS: Array[Vector2] = [Vector2(-38.0, -134.0), Vector2(-25.0, -122.0
 const BALLS: Array[Vector2] = [Vector2(-26.0, 160.0), Vector2(30.0, 146.0), Vector2(-4.0, 172.0)]
 const BASKET: Vector2 = Vector2(2.0, 146.0)
 ## Small ripe berries that mend a heart. They grow back at dawn.
-const SNACKS: Array[Vector2] = [Vector2(14.0, 176.0), Vector2(62.0, 170.0), Vector2(74.0, 204.0), Vector2(20.0, 218.0), Vector2(-12.0, 200.0), Vector2(96.0, 60.0), Vector2(-110.0, -92.0), Vector2(120.0, -120.0)]
+const SNACKS: Array[Vector2] = [Vector2(14.0, 176.0), Vector2(62.0, 170.0), Vector2(74.0, 204.0), Vector2(20.0, 218.0), Vector2(-12.0, 200.0), Vector2(96.0, 60.0), Vector2(-110.0, -92.0), Vector2(120.0, -120.0),
+	Vector2(250.0, -28.0), Vector2(180.0, 330.0), Vector2(-70.0, 330.0), Vector2(-330.0, 160.0), Vector2(-300.0, -120.0), Vector2(-190.0, -290.0), Vector2(60.0, -330.0)]
 
 const PINE_CONE: Vector2 = Vector2(178.0, 184.0)
 const LOST_KEY: Vector2 = Vector2(-206.0, -176.0)
@@ -94,7 +105,8 @@ static func exclusions() -> Array[Vector3]:
 		out.append(Vector3(brick.x + 6.0 * float(step), brick.y - 34.0 + 48.0 * float(step), 44.0))
 	for den: Vector2 in SPIDER_DENS:
 		out.append(Vector3(den.x, den.y, 9.0))
-	for course: int in [0, 4]:
+	out.append_array(GardenData.exclusions())
+	for course: int in GROUND_TRIALS:
 		var rings: Array = TRIALS[course]["rings"]
 		for point: Vector3 in rings:
 			out.append(Vector3(point.x, point.z, 4.0))

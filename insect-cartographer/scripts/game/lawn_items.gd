@@ -10,10 +10,11 @@ signal pollinated(index: int)
 signal lantern_lit(index: int)
 signal larva_home
 
-const BEADS: int = 116
+const INNER_BEADS: int = 116
+const BEADS: int = 292
+const BEAD_NEAR: float = 130.0
 ## Things further away than this are left as they are.
 const WAKE: float = 95.0
-const BEAD_REACH: float = 3.0
 const BOUNCE_SPEED: float = 118.0
 const UPDRAFT_RADIUS: float = 7.5
 const UPDRAFT_HEIGHT: float = 62.0
@@ -24,6 +25,8 @@ const TRAIL_STEP: float = 0.8
 const LARVA_GAP: int = 6
 const SPECKS_PER_COLUMN: int = 26
 
+## Millimetres from which beads are picked up. A charm widens it.
+var bead_reach: float = 3.0
 ## Index of the flower whose pollen the beetle carries, or -1.
 var pollen: int = -1
 var pollen_active: bool = false
@@ -34,6 +37,9 @@ var _world: WorldRoot
 var _player: BugController
 var _bead_home: PackedVector3Array = PackedVector3Array()
 var _bead_live: PackedByteArray = PackedByteArray()
+# Beads worth checking each step, sorted out again every 20 mm.
+var _bead_close: PackedInt32Array = PackedInt32Array()
+var _bead_sorted_at: Vector3 = Vector3.INF
 var _beads: MultiMeshInstance3D
 var _flowers: Array[Node3D] = []
 var _bloomed: Array[bool] = []
@@ -212,14 +218,20 @@ func _physics_process(delta: float) -> void:
 # --- Beads -----------------------------------------------------------------
 
 func _tick_beads(at: Vector3) -> void:
-	for i: int in BEADS:
+	if at.distance_squared_to(_bead_sorted_at) > 400.0:
+		_bead_sorted_at = at
+		_bead_close.clear()
+		for i: int in BEADS:
+			if at.distance_squared_to(_bead_home[i]) < BEAD_NEAR * BEAD_NEAR:
+				_bead_close.append(i)
+	for i: int in _bead_close:
 		if _bead_live[i] == 0:
 			continue
 		var home: Vector3 = _bead_home[i]
 		var gap: float = at.distance_squared_to(home)
 		if gap > WAKE * WAKE:
 			continue
-		if gap < BEAD_REACH * BEAD_REACH:
+		if gap < bead_reach * bead_reach:
 			_bead_live[i] = 0
 			collected.emit("bead", i, home)
 		_pose_bead(i)
@@ -238,7 +250,7 @@ func _build_beads(clearings: Array[Vector3]) -> void:
 	var count: int = 0
 	while count < BEADS:
 		# Short arcs of four, so one bead leads to the next.
-		var spot: Vector2 = PropsBuilder._free_spot(rng, 205.0, clearings)
+		var spot: Vector2 = PropsBuilder._free_spot(rng, 205.0 if count < INNER_BEADS else LandmarkData.WORLD_HALF - 40.0, clearings, 0.0 if count < INNER_BEADS else 215.0)
 		var heading: float = rng.randf() * TAU
 		for i: int in 4:
 			_bead_home.append(_at(spot, 1.7))
@@ -404,7 +416,7 @@ func _build_columns() -> void:
 		MeshUtils.add_solid(self, slate.to_mesh(), CreatureMeshes.body_material(), "WarmStone", GameConfig.SurfaceType.TERRACOTTA, Transform3D(Basis.IDENTITY, _at(spot, 0.1)))
 
 
-func _thistledown() -> Node3D:
+static func _thistledown() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var soup: MeshUtils.Soup = MeshUtils.Soup.new()
 	MeshUtils.add_tube(soup, PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.9, 0.0), Vector3(0.0, 5.2, 0.0)]), PackedFloat32Array([0.12, 0.3, 0.06]), 6, Color("7a5a3a"), Color("e9e2d0"))

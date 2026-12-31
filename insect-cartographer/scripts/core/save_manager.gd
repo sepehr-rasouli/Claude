@@ -211,6 +211,7 @@ static func default_game() -> Dictionary:
 	return {
 		"started": false, "ink": 0, "earned": 0, "hearts": GameConfig.MAX_HEARTS, "mood": 0, "milestones": 0, "tracked": "",
 		"guide": [], "feats": [], "flags": [], "upgrades": {}, "quests": {}, "stats": {}, "trials": {}, "board": [], "paint": "emerald", "paints": ["emerald"],
+		"charms": [], "worn": [], "pin": [],
 	}
 
 

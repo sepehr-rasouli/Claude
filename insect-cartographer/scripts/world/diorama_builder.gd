@@ -3,7 +3,7 @@ extends WorldRoot
 ## The finished lawn: scenery, weather, a starter bridge between the Twin Silk
 ## Posts, and the full game run by GameDirector.
 
-const TERRAIN_RES: int = 96
+const TERRAIN_RES: int = 192
 const SEED: int = 1207
 const MOOD_SECONDS: float = 150.0
 # x, z, height, lean, yaw
@@ -16,7 +16,7 @@ const HERO_BLADES: Array[Array] = [
 
 const INTRO: Array[String] = [
 	"To the bearer of this pen: congratulations, you are now a cartographer.",
-	"Your lawn is four hundred and eighty millimetres wide and entirely unmapped. Bring us all of it.",
+	"Your garden is nine hundred and sixty millimetres wide and entirely unmapped. Bring us all of it.",
 	"Ask for Bramble, at the moss camp. You will know her by the shell. Look for the yellow mark.",
 ]
 
@@ -26,6 +26,7 @@ var weather: WeatherAtmosphere
 var props: PropsBuilder
 var grass: GrassField
 var outlands: OutlandsBuilder
+var farlands: FarlandsBuilder
 
 var _post_tops: Array[Vector3] = []
 var _wetness: float = -1.0
@@ -50,6 +51,7 @@ func get_scene_refs() -> Dictionary:
 	refs["props"] = props
 	refs["grass"] = grass
 	refs["outlands"] = outlands
+	refs["farlands"] = farlands
 	refs["director"] = director
 	refs["dialogue"] = dialogue
 	refs["journal"] = journal
@@ -78,6 +80,10 @@ func _build_scenery() -> void:
 	outlands.name = "Outlands"
 	add_child(outlands)
 	outlands.build(sample_height, props.beacon_points)
+	farlands = FarlandsBuilder.new()
+	farlands.name = "Farlands"
+	add_child(farlands)
+	farlands.build(sample_height, props.beacon_points)
 	var clearings: Array[Vector3] = LandmarkData.exclusions()
 	clearings.append_array(LawnLayout.exclusions())
 	var placements: Array[Dictionary] = []
@@ -138,6 +144,11 @@ func _wire() -> void:
 func _restore_progress() -> void:
 	silk.max_spool = GameDirector.spool_size(int((SaveManager.get_game()["upgrades"] as Dictionary).get("spool", 0)))
 	super()
+	# A page from a smaller garden: explored shares start again from what is left.
+	if HerbariumMap.page_half(SaveManager.get_explored()) < WORLD_HALF:
+		(SaveManager.get_game()["stats"] as Dictionary).erase("explored")
+		SaveManager.get_game()["milestones"] = 0
+		_store_explored()
 	weather.set_mood(int(SaveManager.get_game()["mood"]), true)
 	director = GameDirector.new()
 	director.name = "GameDirector"
@@ -149,6 +160,7 @@ func _restore_progress() -> void:
 		journal.open_journal(0)
 		_sync_pause_state())
 	herbarium_map.travel_requested.connect(_on_travel)
+	herbarium_map.pin_moved.connect(_on_pin_moved)
 	checkpoint_beacon_discovered.connect(func(id: String, _title: String) -> void: director.on_landmark(id))
 	journal.attach_dependencies(director)
 
@@ -236,12 +248,40 @@ func _on_toggle_map() -> void:
 		var at: Vector2 = Vector2(npc.position.x, npc.position.z)
 		if herbarium_map.is_explored(at) and not director.on_the_gap:
 			marks.append({"pos": at, "color": npc.accent, "text": npc.display_name.get_slice(" ", npc.display_name.get_slice_count(" ") - 1)})
+	var wilds: OpenWorld = director.wilds
+	var stops: Array[Dictionary] = []
+	for i: int in GardenData.CAMPS.size():
+		var spot: Vector2 = GardenData.CAMPS[i]["pos"]
+		if wilds.is_pitched(i):
+			stops.append({"id": "camp_%d" % i, "title": GardenData.CAMPS[i]["name"], "note": "A dry leaf, a warm ember, and nobody in it.", "pos": spot})
+	for i: int in GardenData.LOOKOUTS.size():
+		if herbarium_map.is_explored(GardenData.LOOKOUTS[i]):
+			marks.append({"pos": GardenData.LOOKOUTS[i], "color": UiKit.MOSS if wilds.get_lookout(i).done else Color("e0b030"), "text": "", "shape": "pencil"})
+	for i: int in GardenData.CHESTS.size():
+		var chest: Vector3 = wilds.get_chest(i)
+		if not wilds.is_open(i) and wilds.is_noticed(i):
+			marks.append({"pos": Vector2(chest.x, chest.z), "color": Color("a86a35"), "text": "", "shape": "acorn"})
+	var stray: Vector3 = director.events.get_spot()
+	if stray.is_finite():
+		marks.append({"pos": Vector2(stray.x, stray.z), "color": Color("4fb0d8"), "text": "", "shape": "star"})
+	herbarium_map.set_stops(stops)
+	herbarium_map.pin = director.get_pin()
 	var goal: Vector3 = director.get_objective()["pos"]
 	if goal.is_finite() and not director.on_the_gap:
 		marks.append({"pos": Vector2(goal.x, goal.z), "color": UiKit.RUST, "text": ""})
 	herbarium_map.set_marks(marks)
 	herbarium_map.travel_note = director.get_travel_problem()
 	super()
+
+
+## Is this level ground with nothing built on it?
+func open_world_ground(spot: Vector2) -> bool:
+	return director == null or director.wilds._is_open_ground(spot)
+
+
+func _on_pin_moved(at: Vector2) -> void:
+	director.set_pin(at)
+	herbarium_map.pin = director.get_pin()
 
 
 func _on_travel(id: String) -> void:
@@ -275,6 +315,7 @@ func _process(delta: float) -> void:
 		_far_wait = 0.4
 		props.focus(Vector2(camera.global_position.x, camera.global_position.z))
 		outlands.set_darkness(weather.get_darkness())
+		farlands.set_darkness(weather.get_darkness())
 	var wet: float = weather.get_ground_wetness()
 	if absf(wet - _wetness) < 0.004:
 		return
