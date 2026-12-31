@@ -26,14 +26,14 @@ export class Flight {
     this.fwd = new Vector3(0, 0, 1); this.up = new Vector3(0, 1, 0); this.right = new Vector3(-1, 0, 0);
     this.up2 = { turn: 0, lungs: 0, speed: 0, rush: 0, fast: 0 };
     this.mat = new Matrix4();
-    this.reset(this.pos, 0);
+    this.draft = 0; this.reset(this.pos, 0);
   }
   reset(pos, heading, speed = 28) {
     this.pos.copy(pos); this.prev.copy(pos);
     this.vel.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
     this.phi = 0; this.p = 0; this.alpha = 0.08; this.V = speed; this.gamma = 0; this.n = 1;
     this.energy = 1; this.tuck = 0; this.flapT = 0; this.flapCd = 0; this.flapPhase = 0; this.flapGap = 0;
-    this.trick = null; this.trickAng = 0; this.rush = 0; this.stall = 0; this.boost = 0; this.alt = 20; this.flaps = 0;
+    this.trick = null; this.trickAng = 0; this.rush = 0; this.stall = 0; this.boost = 0; this.alt = 20; this.flaps = 0; this.beta = 0; this.drop = 1; this.dive = 0; this.arm = 0; this.lowest = 99; this.lift = 0; this.draft = 0; this.pitchAng = 0; this.swoop = null;
     this.orient(UP);
   }
   get vmax() { return 49 + this.up2.fast * 1.5 + this.up2.speed * 1.6 + (this.rush > 0 ? 10 : 0); }
@@ -48,7 +48,8 @@ export class Flight {
   }
   startTrick(sx, sy) {
     if (this.trick) return null;
-    if (Math.abs(sx) > 0.35 && Math.abs(sx) >= Math.abs(sy)) { this.trick = { kind: 'roll', t: 0, dir: Math.sign(sx) }; return 'roll'; }
+    if (Math.abs(sx) > 0.35 && Math.abs(sx) >= Math.abs(sy)) { this.trick = { kind: 'roll', t: 0, dir: Math.sign(sx) }; this.rollDir = this.trick.dir; return 'roll'; }
+    if (sy < -0.35) { if (this.alt < 7) return null; this.trick = { kind: 'tumble', t: 0 }; return 'tumble'; }
     if (sy > 0.35 && this.V > 22) {
       const h = tmp.set(this.vel.x, 0, this.vel.z).normalize();
       this.trick = { kind: 'loop', th: this.gamma, th0: this.gamma, v0: Math.max(this.V, 32), y0: this.pos.y, h: h.clone() };
@@ -57,14 +58,14 @@ export class Flight {
     return null;
   }
 
-  /** env: { ground(x,z), wind(pos,out), assist } ; inp: { x, y, tuck } with x right, y up. */
+  /** env: { ground(x,z), wind(pos,out), rough, assist } ; inp: { x, y, tuck } with x right, y up. */
   step(dt, inp, env) {
     this.prev.copy(this.pos);
     const agil = this.up2.turn;
     this.flapCd -= dt; this.flapT -= dt; this.flapGap += dt; this.boost = Math.max(0, this.boost - dt); this.rush = Math.max(0, this.rush - dt);
     this.energy = clamp(this.energy + dt * (this.flapGap > 0.5 ? 0.17 : 0.05) * (1 + this.up2.lungs * 0.12) + (this.rush > 0 ? dt : 0));
     this.tuck += ((inp.tuck ? 1 : 0) - this.tuck) * damp(9, dt);
-    env.wind(this.pos, w);
+    env.wind(this.pos, w); this.lift = w.y;
     this.alt = this.pos.y - env.ground(this.pos.x, this.pos.z);
 
     if (this.trick?.kind === 'loop') return this.stepLoop(dt);
@@ -81,7 +82,12 @@ export class Flight {
     const phiT = sx * (1.19 + agil * 0.018);
     const wn = 7.4 + agil * 0.55;
     this.p += (wn * wn * (phiT - this.phi) - 2 * 0.86 * wn * this.p) * dt;
+    // rough air: uneven gusts on the two wings roll the bird, and a stall drops one of them
+    if (env.rough) { const t = this.air = (this.air || 0) + dt; this.p += dt * env.rough * (9 * Math.sin(t * 3.1 + this.pos.x * 0.05) * Math.sin(t * 1.3) + 5 * Math.sin(t * 7.7 + this.pos.z * 0.09)); }
+    if (this.stall < 0.1) this.drop = this.phi < 0 ? -1 : 1; else this.p += this.drop * this.stall * 9 * dt;
     this.phi = clamp(this.phi + this.p * dt, -1.35, 1.35);
+    // adverse yaw: rolling in drags the outer wing back, so the nose swings wide, then follows
+    this.beta += (clamp(-this.p * 0.045 + (phiT - this.phi) * -0.05, -0.13, 0.13) - this.beta) * damp(7, dt);
 
     // --- longitudinal fly-by-wire: stick → climb angle, solved for the lift needed
     let gT = (inp.y >= 0 ? inp.y * 0.95 : inp.y * 1.1) - this.tuck * 0.42 * (1 - Math.max(0, inp.y));
@@ -106,7 +112,7 @@ export class Flight {
     this.n = L / GRAV;
 
     const cd = lerp(CD0, CD0_TUCK, this.tuck) + INDUCED * Cl * Cl * (1 - 0.35 * smooth(7, 1, this.alt));
-    let D = V * V * K * cd;
+    let D = V * V * K * (cd + this.beta * this.beta * 1.6) * (1 - 0.4 * this.draft);
     const over = V - this.vmax; if (over > 0) D += over * over * 0.5 + over * 2;
 
     // --- thrust: easy cruising paddle, flap strokes, boosts
@@ -118,19 +124,28 @@ export class Flight {
     acc.addScaledVector(u0, L * Math.cos(this.phi)).addScaledVector(r0, L * Math.sin(this.phi));
     if (this.flapT > 0) {
       const s = Math.sin((1 - this.flapT / 0.26) * Math.PI) * 1.57;
-      acc.addScaledVector(fd, 13 * s).addScaledVector(u0, 8 * s);
+      // a stroke does the same work at any speed, so it pushes harder when you are slow
+      acc.addScaledVector(fd, 13 * s * clamp(29 / V, 0.75, 1.35)).addScaledVector(u0, 8 * s);
     }
-    if (this.trick) {
+    if (this.trick?.kind === 'tumble') {
+      // a front somersault: wings in, nearly ballistic, spinning about the wing axis
+      const k = this.trick; k.t += dt; const u = clamp(k.t / 0.72); this.pitchAng = TAU * (u * u * (3 - 2 * u)); acc.addScaledVector(u0, -L * 0.45).addScaledVector(UP, GRAV * 0.42);
+      if (u >= 1) { this.trick = null; this.pitchAng = 0; this.done = 'tumble'; }
+    } else if (this.trick) {
       const k = this.trick; k.t += dt;
       const u = clamp(k.t / 0.6); this.trickAng = k.dir * TAU * (u * u * (3 - 2 * u));
       acc.addScaledVector(r0, k.dir * 30 * Math.sin(u * Math.PI));
       if (u >= 1) { this.trick = null; this.trickAng = 0; this.done = 'roll'; }
     }
+    // swoop: a real dive, then a pull-out that keeps the speed
+    if (gamma < -0.3) { this.dive += dt; if (this.dive > 0.35 && V > 31) { this.arm = 1.5; this.lowest = Math.min(this.lowest, this.alt); } } else { this.dive = Math.max(0, this.dive - dt * 2); }
+    if (this.arm > 0) { this.arm -= dt; this.lowest = Math.min(this.lowest, this.alt); if (gamma > 0.02 && V > 28 && !this.trick) { this.arm = 0; this.dive = 0; this.swoop = this.lowest; this.lowest = 99; } else if (this.arm <= 0) this.lowest = 99; }
     this.vel.addScaledVector(acc, dt);
     this.pos.addScaledVector(this.vel, dt);
-    this.fwd.copy(fd).addScaledVector(u0, Math.tan(clamp(this.alpha, -0.2, 0.33))).normalize();
+    this.fwd.copy(fd).addScaledVector(u0, Math.tan(clamp(this.alpha, -0.2, 0.33))).addScaledVector(r0, -this.beta).normalize();
     tmp.copy(u0).multiplyScalar(Math.cos(this.phi + this.trickAng)).addScaledVector(r0, Math.sin(this.phi + this.trickAng));
     this.orient(tmp);
+    if (this.pitchAng) { this.fwd.applyAxisAngle(this.right, -this.pitchAng); this.up.crossVectors(this.right, this.fwd).normalize(); tmp.copy(this.right).negate(); this.mat.makeBasis(tmp, this.up, this.fwd); }
   }
 
   /** Loop-the-loop: trades height for speed around a vertical circle. */

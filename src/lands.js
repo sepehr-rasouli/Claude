@@ -88,7 +88,7 @@ export const LEVELS = [...RAW, ...RAW2].map((r, i) => {
   const [p0, p1] = { harvest: [8, 0.9], race: [7, 0.33], rescue: [9, 0.4], eggs: [6, 0.9], chase: [8, 0.35], stunt: [12, 0.7], duel: [10, 0.6], boss: [14, 0.6] }[kind], n = 4 + Math.round(t * 5);
   return { ...r, i, par: Math.round((p0 + p1 * e) * 2) * 500, land: Math.floor(i / 3), seed: 1009 + i * 97, closed, t,
     len: closed ? 0 : Math.round(lerp(1350, 3000, t) + (kind === 'race' ? 150 : 0)), curvy: Math.min(1, 0.3 + 0.7 * t), gateR: lerp(10.5, 7, Math.min(1, t)),
-    haz: i < 2 ? 0 : Math.round(lerp(2, 14, t)), goal: { harvest: Math.round(lerp(30, 105, t)), rescue: n, eggs: n, chase: n, stunt: Math.round(lerp(20, 60, t)), boss: 3 + Math.round(t * 3) }[kind] || 0 };
+    day: [0, 0.09, 0.2][i % 3], sky: i % 9 === 4 && kind !== 'race' && kind !== 'duel' && ![4, 7, 8, 9, 14, 18].includes(Math.floor(i / 3)) ? 'rain' : 'clear', haz: i < 2 ? 0 : Math.round(lerp(2, 14, t)), goal: { harvest: Math.round(lerp(30, 105, t)), rescue: n, eggs: n, chase: n, stunt: Math.round(lerp(20, 60, t)), boss: 3 + Math.round(t * 3) }[kind] || 0 };
 });
 export const KIND = {
   harvest: { name: 'Harvest', goal: (l, L) => `Collect ${l.goal} ${L.itemName}, then land in the nest`, tip: 'Grab the treats, then land in the nest' },
@@ -99,7 +99,9 @@ export const KIND = {
   stunt: { name: 'Air show', goal: l => `Earn ${l.goal} style points with varied tricks, then land`, tip: 'Mix your tricks. Repeats earn no style' },
   duel: { name: 'Rooster duel', goal: () => 'Reach the nest before your rival', tip: 'Beat the rooster to the nest. Bump him!' },
   boss: { name: 'Boss', goal: l => `Crack the shield, then ram the boss. ${l.goal} hits to win`, tip: 'Gates and trios crack the shield' },
-  free: { name: 'Free flight', goal: () => 'No timer, no hazards. Just fly.', tip: 'No timer, no hazards. Pause to land' },
+  free: { name: 'Free flight', goal: () => 'No timer, no hazards. Just fly.', tip: 'Fly as long as you like. Pause to stop' },
+  journey: { name: 'Unlimited Journey', goal: () => 'No clock. Fly from land to land for as long as your hearts last', tip: 'Fly the gates to open a portal' },
+  school: { name: 'Flight school', goal: () => 'Practise one skill and win a medal', tip: '' },
   endless: { name: 'Forever Flight', goal: () => 'Every gate buys time. How long can you last?', tip: 'Each gate buys time' },
 };
 export const THIRD = { trio: n => `Match ${n} trios`, virage: n => `${n} perfect virage${n > 1 ? 's' : ''}`, clean: () => 'Finish without a crash', time: f => `Finish with ${Math.round(f * 100)}% time left`, near: n => `${n} near misses`, loops: n => `Fly ${n} loops`, lead: n => `Win by ${n} metres` };

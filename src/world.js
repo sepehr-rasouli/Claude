@@ -111,7 +111,12 @@ export class World {
   /** Highest column under a small footprint. */
   ground(x, z) { return Math.max(this.h(x, z), this.h(x + 0.8, z), this.h(x - 0.8, z), this.h(x, z + 0.8), this.h(x, z - 0.8)); }
   isSea(x, z) { return this.h(x, z) <= 0; }
-  wind(p, o) { const L = this.L, t = this.t || 0, g = L.gust * (Math.sin(t * 0.7 + p.x * 0.01) + Math.sin(t * 1.9 + p.z * 0.013)); return o.set(L.wind[0] * 0.4 + g, Math.sin(t * 1.3 + p.x * 0.02) * L.gust * 0.6, L.wind[2] * 0.4 + g * 0.6); }
+  wind(p, o) { const L = this.L, t = this.t || 0, g = L.gust * (Math.sin(t * 0.7 + p.x * 0.01) + Math.sin(t * 1.9 + p.z * 0.013)); o.set(L.wind[0] * 0.4 + g, Math.sin(t * 1.3 + p.x * 0.02) * L.gust * 0.6 + this.slope(p), L.wind[2] * 0.4 + g * 0.6); if (this.tail) o.add(this.tail); return o; }
+  /** Slope lift: wind that meets a hillside has to go up it, and sinks a little behind the crest. */
+  slope(p) {
+    const L = this.L; let wx = L.wind[0], wz = L.wind[2]; const l = Math.hypot(wx, wz); if (l < 0.5) return 0; wx /= l; wz /= l; const g = this.h(p.x, p.z), alt = p.y - g; if (alt > 60 || alt < -4) return 0;
+    const s = clamp((this.h(p.x + wx * 14, p.z + wz * 14) - this.h(p.x - wx * 14, p.z - wz * 14)) / 28, -0.6, 1.1); if (Math.abs(s) < 0.12) return 0; const k = s * (4.4 + l * 0.8) * Math.exp(-Math.max(0, alt - 8) / 28); return clamp(k, -1.2, 6);
+  }
 
   addProp(id, x, y, z, yaw, s, nc) {
     const g = propGeo(id), o = { id, x, y, z, yaw, s, nc, c: Math.cos(yaw), n: Math.sin(yaw), r: g.boundingSphere.radius * s, cy: y + g.boundingSphere.center.y * s, m: new THREE.Matrix4().compose(tv.set(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(s, s, s)) };

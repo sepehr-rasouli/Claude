@@ -40,6 +40,8 @@ export class Audio {
   power() { [0, 4, 7, 11].forEach((d, i) => this.tone(mtof(this.deg(d) + 12), 0.12, { v: 0.09, at: i * 0.055 })); }
   peep() { [0, 0.09].forEach(a => this.tone(2100, 0.07, { t: 'triangle', v: 0.16, to: 2700, at: a })); }
   trick() { this.noise(0.5, { f: 500, to: 2400, v: 0.24, q: 1.4 }); }
+  swoop() { this.noise(0.6, { f: 400, to: 3200, v: 0.26, q: 1.2 }); this.tone(mtof(this.deg(4)), 0.4, { t: 'triangle', v: 0.12, to: mtof(this.deg(11)) }); }
+  honk() { [0, 0.16, 0.4].forEach((q, i) => this.tone(330 + i * 25, 0.13, { t: 'sawtooth', v: 0.05, to: 255, at: q })); }
   tick() { this.sched(); }
   beep(hi) { this.tone(hi ? 990 : 660, hi ? 0.35 : 0.12, { v: 0.12 }); }
   ui() { this.tone(720, 0.05, { v: 0.07, to: 940 }); }

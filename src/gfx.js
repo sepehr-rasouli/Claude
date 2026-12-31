@@ -10,12 +10,22 @@ export const U = {
   uAmb: { value: new THREE.Vector3(0.5, 0.5, 0.6) }, uGnd: { value: new THREE.Vector3(0.3, 0.3, 0.3) },
   uFog: { value: new THREE.Vector3(0.7, 0.8, 1) }, uFogD: { value: 1 / 620 }, uTime: { value: 0 },
   uSky: { value: new THREE.Vector3() }, uHill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uFx: { value: 0 },
-  uSh: { value: new THREE.Vector4(0, 0, 1.6, 0) }, uShY: { value: 0 },
+  uDay: { value: new THREE.Vector3(1, 1, 1) }, uCl: { value: 0 }, uSh: { value: new THREE.Vector4(0, 0, 1.6, 0) }, uShY: { value: 0 },
 };
 export function setMood(L) {
   U.uSun.value.set(...L.sun).normalize(); U.uSunC.value.copy(v3(L.sunC)).multiplyScalar(L.sunI ?? 0.75);
   U.uAmb.value.copy(v3(L.amb)); U.uGnd.value.copy(v3(L.gnd)); U.uFog.value.copy(v3(L.hor)); U.uFogD.value = 1 / (L.vis || 620);
   U.uSky.value.copy(v3(L.sky)); U.uHill.value.copy(v3(L.hill)); U.uNight.value = L.night || 0; U.uFx.value = L.fx || 0;
+}
+
+/** Time of day, 0 noon, 0.25 golden hour, 0.5 midnight, 0.75 dawn. Lands that are always dark only breathe a little. */
+const DAY = [[0, 1, 1, 1, 0x000000, 0x000000, 0, 0], [0.12, 1.02, 0.97, 0.9, 0x5a90e0, 0xffe0b0, 0.3, 0], [0.25, 1.06, 0.84, 0.68, 0x4a4f9c, 0xff9a5c, 0.72, 0.12], [0.36, 0.62, 0.58, 0.82, 0x1c1a4c, 0x8a5a8c, 0.88, 0.6], [0.5, 0.46, 0.54, 0.86, 0x0b1138, 0x30457e, 0.92, 0.95], [0.64, 0.56, 0.58, 0.86, 0x1a1f58, 0x5a5a94, 0.9, 0.7], [0.75, 0.98, 0.84, 0.86, 0x6a78c8, 0xffb8a8, 0.66, 0.15], [0.88, 1, 0.96, 0.95, 0x6aa0e8, 0xffe6d0, 0.3, 0], [1, 1, 1, 1, 0, 0, 0, 0]];
+const vA = new THREE.Vector3();
+export function setDay(L, day) {
+  const d = ((day % 1) + 1) % 1, dark = (L.night || 0) > 0.3; let i = 0; while (DAY[i + 1][0] < d) i++; const A = DAY[i], B = DAY[i + 1], t = (d - A[0]) / (B[0] - A[0]), mx = k => A[k] + (B[k] - A[k]) * t;
+  if (dark) { const q = 0.94 + 0.08 * Math.cos(d * TAU); U.uDay.value.set(q, q, q + 0.02); U.uCl.value = 0; return; }
+  U.uDay.value.set(mx(1), mx(2), mx(3)); const c0 = A[4] ? v3(A[4]) : v3(L.sky), c1 = B[4] ? v3(B[4]) : v3(L.sky), h0 = A[5] ? v3(A[5]) : v3(L.hor), h1 = B[5] ? v3(B[5]) : v3(L.hor), m = mx(6);
+  U.uSky.value.copy(v3(L.sky)).lerp(vA.copy(c0).lerp(c1, t), m); U.uFog.value.copy(v3(L.hor)).lerp(vA.copy(h0).lerp(h1, t), m); U.uHill.value.copy(v3(L.hill)).multiply(U.uDay.value); U.uNight.value = Math.max(L.night || 0, mx(7)); U.uCl.value = 0.2 * (1 - mx(7));
 }
 
 const HASH = `
@@ -49,9 +59,9 @@ export function modelMat(opt = {}) {
     #endif
     float g=step(max(abs(aCol.r-aCol.g),abs(aCol.g-aCol.b)),.012);
     vC=aCol.rgb*mix(vec3(1.),t,g);vG=aCol.a;vec4 w=modelMatrix*p;vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vC,vW,vN,vL;varying float vG;uniform vec3 uSun,uSunC,uAmb,uGnd;uniform float uFlash,uAlpha,uTime;${HASH}${FOG}
+    fragmentShader: `varying vec3 vC,vW,vN,vL;varying float vG;uniform vec3 uSun,uSunC,uAmb,uGnd,uDay;uniform float uFlash,uAlpha,uTime;${HASH}${FOG}
     void main(){float d=max(dot(vN,uSun),0.);d=floor(d*4.+.5)/4.;
-    vec3 l=mix(uGnd,uAmb,vN.y*.5+.5)+uSunC*d;
+    vec3 l=(mix(uGnd,uAmb,vN.y*.5+.5)+uSunC*d)*uDay;
     float n=h3(floor(vL*${(opt.px || 2.2).toFixed(1)}));
     vec3 c=vC*(l*(.93+.14*n));
     if(vG>.4&&vG<.6){vec3 q=vL/vec3(3.,4.,3.);vec3 i=floor(q),f=fract(q);float on=step(.52,h3(i+.5));
@@ -69,7 +79,7 @@ export function terrainMat(strata = 0.1) {
     uniforms: { ...U, uStr: { value: strata } },
     vertexShader: `attribute vec4 aCol,aTop;attribute float aD;varying vec3 vC,vT,vW;varying float vD,vA;
     void main(){vC=aCol.rgb;vT=aTop.rgb;vD=aD;vA=aCol.a;vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 vC,vT,vW;varying float vD,vA;uniform vec4 uSh;uniform float uShY,uStr;${HASH}${FOG}
+    fragmentShader: `varying vec3 vC,vT,vW;varying float vD,vA;uniform vec4 uSh;uniform vec3 uDay;uniform float uShY,uStr,uCl,uTime;${HASH}${FOG}
     void main(){float dist=length(vW-cameraPosition);
     vec3 q=floor(vW*1.0+.001);float n=h3(q);float nn=vn(floor(vW.xz)*.07);
     vec3 c=vC;
@@ -77,6 +87,7 @@ export function terrainMat(strata = 0.1) {
       float s=h2(vec2(floor(vW.y*.33),3.));c*=1.-uStr*.5+uStr*s*1.6;if(vD<fr)c=vT*.93;}
     else c*=.93+.14*floor(nn*4.)/3.;
     c*=1.+(n-.5)*.17*smoothstep(330.,40.,dist);c*=vA;
+    if(uCl>.01)c*=1.-uCl*floor(smoothstep(.5,.66,vn(floor(vW.xz)*.0075+uTime*vec2(.02,.013)))*4.)/4.;c*=uDay;
     vec2 e=abs(floor(vW.xz*2.)/2.+.25-uSh.xy);if(vW.y<uShY&&length(e)<uSh.z)c*=1.-uSh.w;
     gl_FragColor=vec4(fog(c,vW),1.);}`,
   });
@@ -87,7 +98,7 @@ export function seaMat(tex, size) {
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uGlow: { value: 0 }, uSpd: { value: 1 }, tH: { value: tex }, uSize: { value: size } },
     vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vW;uniform vec3 uA,uB,uC,uSunC,uAmb;uniform float uTime,uGlow,uSize,uSpd;uniform sampler2D tH;uniform vec4 uSh;${HASH}${FOG}
+    fragmentShader: `varying vec3 vW;uniform vec3 uA,uB,uC,uSunC,uAmb,uDay;uniform float uTime,uGlow,uSize,uSpd;uniform sampler2D tH;uniform vec4 uSh;${HASH}${FOG}
     void main(){float dist=length(vW-cameraPosition);vec2 p=floor(vW.xz/1.5)*1.5;float t=floor(uTime*8.)/8.*uSpd;
     float a=vn(p*.045+vec2(t*.22,t*.1)),b=vn(p*.11-vec2(t*.3,-t*.12));float k=a*.6+b*.4;
     vec3 c=mix(uA,uB,floor(smoothstep(.25,.75,k)*4.)/4.);
@@ -96,7 +107,7 @@ export function seaMat(tex, size) {
     vec2 uv=vW.xz/uSize+.5;float h=0.;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)h=texture2D(tH,uv).r;
     float shore=smoothstep(.02,.98,h);c=mix(c,mix(uB,uC,.5),shore*.55);
     if(shore>.5+.22*sin(t*2.2+vW.x*.05)+.2*b)c=mix(c,uC,.8);
-    c*=mix(min(uAmb+uSunC*.75,vec3(1.15)),vec3(1.08),uGlow);
+    c*=mix(min(uAmb+uSunC*.75,vec3(1.15)),vec3(1.08),uGlow)*mix(uDay,vec3(1.),uGlow);
     if(length(p-uSh.xy)<uSh.z+.4)c*=1.-uSh.w*.7;
     gl_FragColor=vec4(fog(c,vW),1.);}`,
   });
@@ -217,14 +228,15 @@ export class Gfx {
     this.lines = 300; this.rt = null;
     this.post = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
-      uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, uRush: { value: 0 }, uHurt: { value: 0 }, uTime: U.uTime, uWhite: { value: 0 }, uGray: { value: 0 } },
+      uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, uRush: { value: 0 }, uHurt: { value: 0 }, uTime: U.uTime, uRain: { value: 0 }, uWhite: { value: 0 }, uGray: { value: 0 } },
       vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 u;uniform sampler2D tC,tD;uniform vec2 px;uniform float uRush,uHurt,uTime,uWhite,uGray;${HASH}
+      fragmentShader: `varying vec2 u;uniform sampler2D tC,tD;uniform vec2 px;uniform float uRush,uHurt,uTime,uWhite,uGray,uRain;${HASH}
       float z(vec2 p){float d=texture2D(tD,p).r;return 2.*.6*2200./(2200.6-(2.*d-1.)*2199.4);}
       float by(vec2 p){vec2 a=mod(p,2.),b=mod(floor(p/2.),2.);return (a.x==a.y?(a.x*1.):(a.x>a.y?2.:3.))*.25+(b.x==b.y?(b.x*1.):(b.x>b.y?2.:3.))*.0625;}
       void main(){vec3 c=texture2D(tC,u).rgb;float d=z(u);
       float e=0.;e=max(e,z(u+vec2(px.x,0.))-d);e=max(e,z(u-vec2(px.x,0.))-d);e=max(e,z(u+vec2(0.,px.y))-d);e=max(e,z(u-vec2(0.,px.y))-d);
       float ed=step(.09*d+.55,e)*smoothstep(260.,60.,d);c=mix(c,c*vec3(.42,.36,.5),ed);
+      if(uRain>.01){for(float i=0.;i<2.;i++){float x=floor((u.x+u.y*(.1+i*.05))/px.x/(1.+i));float h=h2(vec2(x,i+3.));float y=fract(u.y*(1.6-i*.5)+uTime*(2.6+h)+h*17.);c=mix(c,vec3(.8,.88,1.),step(.86,h)*step(y,.09+i*.05)*uRain*(.45-i*.12));}}
       vec2 q=u-.5;float r=length(q*vec2(1.,.8));
       if(uRush>.01){float a=floor(atan(q.y,q.x)*26.);float s=h2(vec2(a,floor(uTime*24.)));c=mix(c,vec3(1.,.97,.8),step(.8,s)*smoothstep(.3,.55,r+s*.08)*uRush*.8);}
       c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),uGray);
@@ -255,8 +267,8 @@ export class Gfx {
     const bb = new THREE.Box3().setFromObject(obj), sp = bb.getBoundingSphere(new THREE.Sphere()), R = sp.radius / zoom;
     const cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, R * 8);
     cam.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(R * 4).add(sp.center); cam.lookAt(sp.center);
-    const keep = ['uSun', 'uSunC', 'uAmb', 'uGnd', 'uFogD'].map(k => [k, U[k].value.clone ? U[k].value.clone() : U[k].value]);
-    U.uSun.value.copy(cam.position).sub(sp.center).normalize().add(new THREE.Vector3(0.3, 0.7, 0)).normalize(); U.uSunC.value.set(0.5, 0.48, 0.42); U.uAmb.value.set(0.72, 0.72, 0.78); U.uGnd.value.set(0.45, 0.42, 0.5); U.uFogD.value = 0;
+    const keep = ['uSun', 'uSunC', 'uAmb', 'uGnd', 'uFogD', 'uDay'].map(k => [k, U[k].value.clone ? U[k].value.clone() : U[k].value]);
+    U.uSun.value.copy(cam.position).sub(sp.center).normalize().add(new THREE.Vector3(0.3, 0.7, 0)).normalize(); U.uSunC.value.set(0.5, 0.48, 0.42); U.uAmb.value.set(0.72, 0.72, 0.78); U.uGnd.value.set(0.45, 0.42, 0.5); U.uFogD.value = 0; U.uDay.value.set(1, 1, 1);
     const rt = new THREE.WebGLRenderTarget(size, size), old = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.r.setRenderTarget(rt); this.r.clear(); this.r.render(sc, cam);
     const buf = new Uint8Array(size * size * 4); this.r.readRenderTargetPixels(rt, 0, 0, size, size, buf); this.r.setRenderTarget(null); this.r.setClearColor(0, old); rt.dispose();
     for (const [k, v] of keep) v.clone ? U[k].value.copy(v) : (U[k].value = v);

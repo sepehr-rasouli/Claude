@@ -31,7 +31,10 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 | Stormcrown Citadel | crown jewels | Crown Jewels, Eye of the Storm, The Storm Goose (boss) |
 
 - **Eight mission types:** harvest, ring race, chick rescue, egg bombing with a live impact marker, thief chase, air show (varied tricks score style), rooster duel, and boss fights where gates and trios crack the shield. Plus **Forever Flight**, an endless mode with a new course each day, and a **Daily twist**: a level you know with one rule changed.
-- **Open sky:** Forever Flight lets you pick a lucky feather every 8 gates, stacking upgrades for that flight. Free flight has no timer and no hazards.
+- **Unlimited**, open from the first minute: *Unlimited Journey* has no clock and no end. Fly gates to open a portal, carry on into the next land with new weather, pick a lucky feather, finish goals that raise your multiplier, and meet a villain every fourth land. It saves at every portal. *Free flight* opens all twenty lands by day, dusk or night. *Forever Flight* is the race with the clock.
+- **Flight school:** twelve one-minute lessons with bronze, silver and gold medals.
+- **A living sky:** day and night, rain, fog, storms and tailwinds, and travelling geese you can join in formation.
+- **Every day:** five golden letters hidden in your flights spell the word of the day.
 - **Buddies:** eight chicks that fly beside you, each with a job. Golden eggs hatch them and wins raise them to level 5.
 - **Second chances:** once per flight, six quick flaps save you when the last heart goes. After two losses on a level you get an extra heart and more time.
 - **Trios:** treats come in three colours. Three of a colour in a row bursts and pulls in the rest nearby. Chain trios for more.
@@ -48,14 +51,14 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 | Steer | left thumb | WASD or arrows |
 | Flap | Flap (hold to keep flapping) | Space |
 | Dive | hold Dive | Shift |
-| Barrel roll / loop | tap Dive while steering hard / pulling up | tap Shift |
+| Barrel roll / loop / tumble | tap Dive while steering hard / pulling up / pushing down | tap Shift |
 | Drop egg, Cluck Rush | Egg, Rush | E, R |
 
 Tilt steering (Android), pull-down-to-climb, left-handed layout, flight assist, pixel size and flight speed (60% to 140%) are in Settings. The speed setting scales the whole flight, timers included, so levels stay fair.
 
 ## Flight model
 
-`src/flight.js` runs at 120 Hz. Lift comes from angle of attack with a real stall break, drag is parasitic plus lift-induced, and wind and ground effect are included. The chicken only turns because banking tilts its lift, so hard turns cost speed and dives store it. A fly-by-wire layer turns the thumbstick into bank and climb-angle requests.
+`src/flight.js` runs at 120 Hz. Lift comes from angle of attack with a real stall break, drag is parasitic plus lift-induced, and wind and ground effect are included. The chicken only turns because banking tilts its lift, so hard turns cost speed and dives store it. Wind that meets a hillside rises, so slopes give lift; rough air rolls the wings; the nose swings wide as you roll in; a stall drops one wing; flying close behind another bird cuts drag; and a dive that ends in a clean pull-out is a swoop. A fly-by-wire layer turns the thumbstick into bank and climb-angle requests.
 
 ## Build
 
@@ -68,5 +71,5 @@ cd android && gradle assembleRelease   # needs JDK 17+ and Android SDK 35
 
 The release build is signed with the local debug key (`~/.android/debug.keystore`) so it can be sideloaded. Android only installs an update over an older copy when both were signed with the same key, so keep that file. Before publishing to Google Play, set your own upload key in `android/app/build.gradle`.
 
-Code: `world.js` terrain, course and collision; `game.js` rules and camera; `gfx.js` pixel renderer; `models.js` and `models2.js` every model; `lands.js` and `lands2.js` lands and levels; `audio.js` synthesised music and sound; `ui.js` menus and HUD; `save.js` progress.
+Code: `world.js` terrain, course and collision; `game.js` rules and camera; `more.js` unlimited modes, school, weather, geese and daily letters; `gfx.js` pixel renderer; `models.js` and `models2.js` every model; `lands.js` and `lands2.js` lands and levels; `audio.js` synthesised music and sound; `ui.js` menus and HUD; `save.js` progress.
 Uses [three.js](https://threejs.org) (MIT) and the Jersey 15 font (OFL).
