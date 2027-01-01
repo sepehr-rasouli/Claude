@@ -225,6 +225,16 @@ func _on_card(title: String, body: String, button: String, done: Callable) -> vo
 	_sync_pause_state()
 
 
+func _is_page_open() -> bool:
+	return super() or journal.is_open()
+
+
+func _on_relief(level: int) -> void:
+	super(level)
+	if level >= 2:
+		grass.set_density(0.6)
+
+
 func _is_menu_open() -> bool:
 	return super() or journal.is_open() or dialogue.is_open() or title_screen.is_open()
 
@@ -307,7 +317,9 @@ func _apply_scene_settings(quality: int, reduced_motion: bool) -> void:
 	weather.apply_settings(quality, reduced_motion)
 	props.apply_settings(quality, reduced_motion)
 	grass.apply_settings(quality, reduced_motion)
+	grass.set_density(1.0)
 	if director != null:
+		director.set_leg_shadows(quality == GameConfig.QualityTier.HIGH)
 		director.apply_upgrades()
 
 

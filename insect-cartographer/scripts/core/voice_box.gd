@@ -53,10 +53,11 @@ func is_ready(id: String) -> bool:
 	return _baked.has(id)
 
 
-## Waits for a voice. A few hundredths of a second at worst.
-func begin(id: String) -> void:
+## Gets a voice ready to speak and drops what was still to be said. With `wait`
+## it is ready at once; without, the first syllables may go unheard.
+func begin(id: String, wait: bool = true) -> void:
 	prepare(id)
-	if _tasks.has(id):
+	if wait and _tasks.has(id):
 		_collect(id)
 	_queue.clear()
 

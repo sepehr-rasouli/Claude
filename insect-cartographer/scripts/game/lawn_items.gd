@@ -12,6 +12,7 @@ signal larva_home
 
 const INNER_BEADS: int = 116
 const BEADS: int = 292
+const BEAD_TINTS: Array[Color] = [Color("3a78d8"), Color("e05a3a"), Color("f0b830"), Color("8a4fd0"), Color("27a68a")]
 const BEAD_NEAR: float = 130.0
 ## Things further away than this are left as they are.
 const WAKE: float = 95.0
@@ -148,8 +149,8 @@ func give_glow() -> void:
 func respawn_beads() -> void:
 	for i: int in BEADS:
 		_bead_live[i] = 1
-		if _beads != null:
-			_pose_bead(i)
+	if _beads != null:
+		_show_beads()
 
 
 ## Drops carried things, after a faint.
@@ -220,28 +221,24 @@ func _physics_process(delta: float) -> void:
 func _tick_beads(at: Vector3) -> void:
 	if at.distance_squared_to(_bead_sorted_at) > 400.0:
 		_bead_sorted_at = at
-		_bead_close.clear()
-		for i: int in BEADS:
-			if at.distance_squared_to(_bead_home[i]) < BEAD_NEAR * BEAD_NEAR:
-				_bead_close.append(i)
+		_show_beads()
 	for i: int in _bead_close:
-		if _bead_live[i] == 0:
-			continue
-		var home: Vector3 = _bead_home[i]
-		var gap: float = at.distance_squared_to(home)
-		if gap > WAKE * WAKE:
-			continue
-		if gap < bead_reach * bead_reach:
+		if at.distance_squared_to(_bead_home[i]) < bead_reach * bead_reach:
 			_bead_live[i] = 0
-			collected.emit("bead", i, home)
-		_pose_bead(i)
+			collected.emit("bead", i, _bead_home[i])
+			_show_beads()
+			return
 
 
-func _pose_bead(i: int) -> void:
-	var home: Vector3 = _bead_home[i]
-	var live: bool = _bead_live[i] == 1
-	var size: float = 1.0 if live else 0.0001
-	_beads.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _time * 2.0 + float(i)).scaled(Vector3.ONE * size), home + Vector3.UP * 0.25 * sin(_time * 2.4 + float(i))))
+# Draws only the live beads around the beetle. Their shader turns them.
+func _show_beads() -> void:
+	_bead_close.clear()
+	for i: int in BEADS:
+		if _bead_live[i] == 1 and _bead_sorted_at.distance_squared_to(_bead_home[i]) < BEAD_NEAR * BEAD_NEAR:
+			_beads.multimesh.set_instance_transform(_bead_close.size(), Transform3D(Basis.IDENTITY, _bead_home[i]))
+			_beads.multimesh.set_instance_color(_bead_close.size(), BEAD_TINTS[(i / 4) % BEAD_TINTS.size()].srgb_to_linear())
+			_bead_close.append(i)
+	_beads.multimesh.visible_instance_count = _bead_close.size()
 
 
 func _build_beads(clearings: Array[Vector3]) -> void:
@@ -269,18 +266,13 @@ func _build_beads(clearings: Array[Vector3]) -> void:
 	gem.rings = 3
 	multi.mesh = gem
 	multi.instance_count = BEADS
-	var tints: Array[Color] = [Color("3a78d8"), Color("e05a3a"), Color("f0b830"), Color("8a4fd0"), Color("27a68a")]
-	for i: int in BEADS:
-		multi.set_instance_color(i, tints[(i / 4) % tints.size()])
+	multi.visible_instance_count = 0
 	_beads = MultiMeshInstance3D.new()
 	_beads.name = "PigmentBeads"
 	_beads.multimesh = multi
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.15
-	material.emission_enabled = true
-	material.emission = Color(0.16, 0.14, 0.12)
+	_beads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = load("res://shaders/bead.gdshader")
 	_beads.material_override = material
 	add_child(_beads)
 	respawn_beads()
@@ -376,15 +368,6 @@ func _pose_columns(at: Vector3) -> void:
 		var spot: Vector2 = LawnLayout.UPDRAFTS[index]
 		var near: bool = Vector2(at.x, at.z).distance_to(spot) < 110.0
 		_columns[index].visible = near
-		if not near:
-			continue
-		for i: int in SPECKS_PER_COLUMN:
-			var seed_a: float = MathNoise.hash01(i, index, 12)
-			var u: float = fposmod(_time * 0.22 * (0.7 + 0.6 * seed_a) + seed_a * 7.0, 1.0)
-			var angle: float = seed_a * TAU + u * 7.0
-			var r: float = UPDRAFT_RADIUS * (0.35 + 0.55 * MathNoise.hash01(i, index, 13))
-			var size: float = 0.95 * minf(u * 9.0, 1.0) * (1.0 - u * u)
-			_columns[index].multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size, size * 3.0, size).maxf(0.001)), Vector3(cos(angle) * r, u * UPDRAFT_HEIGHT, sin(angle) * r)))
 
 
 func _build_columns() -> void:
@@ -393,13 +376,18 @@ func _build_columns() -> void:
 	speck.height = 1.0
 	speck.radial_segments = 6
 	speck.rings = 3
-	var material: StandardMaterial3D = _bright(Color(1.0, 0.86, 0.42, 0.75))
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = load("res://shaders/updraft.gdshader")
+	material.set_shader_parameter(&"radius", UPDRAFT_RADIUS)
+	material.set_shader_parameter(&"height", UPDRAFT_HEIGHT)
 	for spot: Vector2 in LawnLayout.UPDRAFTS:
 		var multi: MultiMesh = MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
 		multi.mesh = speck
 		multi.instance_count = SPECKS_PER_COLUMN
+		for i: int in SPECKS_PER_COLUMN:
+			multi.set_instance_custom_data(i, Color(MathNoise.hash01(i, _columns.size(), 12), MathNoise.hash01(i, _columns.size(), 13), 0.0, 0.0))
 		multi.custom_aabb = AABB(Vector3(-UPDRAFT_RADIUS, -2.0, -UPDRAFT_RADIUS), Vector3(UPDRAFT_RADIUS * 2.0, UPDRAFT_HEIGHT + 6.0, UPDRAFT_RADIUS * 2.0))
 		var column: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		column.name = "Updraft%d" % _columns.size()
@@ -536,7 +524,7 @@ func _pickup(at: Vector3, mesh: ArrayMesh) -> Node3D:
 	root.position = at
 	root.visible = false
 	add_child(root)
-	MeshUtils.add_mesh_instance(root, mesh, CreatureMeshes.body_material(), "Item")
+	MeshUtils.add_mesh_instance(root, mesh, CreatureMeshes.body_material(), "Item").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var halo: MeshUtils.Soup = MeshUtils.Soup.new()
 	CreatureMeshes.ring(halo, Vector3.ZERO, 2.1, 0.09, Color("ffe9a0"))
 	MeshUtils.add_mesh_instance(root, halo.to_mesh(), CreatureMeshes.glow_material(), "Halo")

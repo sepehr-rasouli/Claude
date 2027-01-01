@@ -52,8 +52,9 @@ var _rain_budget: int = 130
 var _time: float = 0.0
 var _motes: MultiMeshInstance3D
 var _rain: MultiMeshInstance3D
-var _mote_seeds: PackedVector3Array = PackedVector3Array()
-var _rain_seeds: PackedVector3Array = PackedVector3Array()
+var _mote_material: ShaderMaterial
+var _rain_material: ShaderMaterial
+var _fallen: Vector3 = Vector3.ZERO
 
 
 func setup(sun_light: DirectionalLight3D, world_env: WorldEnvironment) -> void:
@@ -157,66 +158,63 @@ func _apply() -> void:
 		_sky_material.set_shader_parameter(&"haze", _now["haze"])
 
 
-# Specks wrap inside a box centred on the target, so a small pool always
-# surrounds the player.
+# The specks move in their shader. Only their number and a few shared values
+# change here.
 func _update_specks() -> void:
-	var viewer: Camera3D = get_viewport().get_camera_3d()
-	if _target == null or viewer == null:
+	if _target == null:
 		return
 	var center: Vector3 = _target.global_position
-	var wind: Vector3 = WindSystem.sample_wind(center, true)
 	var motes: int = int(float(_mote_budget) * float(_now["motes"]) * (0.4 if _reduced_motion else 1.0))
-	_motes.multimesh.visible_instance_count = motes
-	var facing: Basis = viewer.global_transform.basis
-	for i: int in motes:
-		var home: Vector3 = _mote_seeds[i]
-		var drift: Vector3 = Vector3(_time * 1.9 * WindSystem.wind_dir.x + sin(_time * 0.5 + home.y) * 2.0, sin(_time * 0.37 + home.x) * 1.6, _time * 1.9 * WindSystem.wind_dir.y + cos(_time * 0.43 + home.z) * 2.0)
-		var size: float = 0.10 + 0.14 * MathNoise.hash01(i, 0, 71)
-		_motes.multimesh.set_instance_transform(i, Transform3D(facing.scaled(Vector3.ONE * size), _wrap(home + drift, center, MOTE_BOX)))
+	_show_specks(_motes, motes)
+	_mote_material.set_shader_parameter(&"center", center)
+	_mote_material.set_shader_parameter(&"clock", _time)
+	_mote_material.set_shader_parameter(&"travel", Vector3(WindSystem.wind_dir.x, 0.0, WindSystem.wind_dir.y) * _time * 1.9)
 	var drops: int = int(float(_rain_budget) * float(_now["rain"]))
-	_rain.multimesh.visible_instance_count = drops
+	_show_specks(_rain, drops)
 	if drops == 0:
 		return
+	var wind: Vector3 = WindSystem.sample_wind(center, true)
 	var fall: Vector3 = Vector3(wind.x * 9.0, -62.0, wind.z * 9.0)
-	var streak: Vector3 = -fall.normalized()
-	var side: Vector3 = streak.cross(facing.z).normalized()
-	var streak_basis: Basis = Basis(side * 0.055, streak * 2.3, side.cross(streak))
-	for i: int in drops:
-		_rain.multimesh.set_instance_transform(i, Transform3D(streak_basis, _wrap(_rain_seeds[i] + fall * _time, center, RAIN_BOX)))
+	# Keep the numbers small: whole boxes make no difference.
+	_fallen = (_fallen + fall * get_process_delta_time()).posmodv(RAIN_BOX)
+	_rain_material.set_shader_parameter(&"center", center)
+	_rain_material.set_shader_parameter(&"travel", _fallen)
+	_rain_material.set_shader_parameter(&"streak", -fall.normalized() * 2.3 / 0.11)
 
 
-static func _wrap(pos: Vector3, center: Vector3, box: Vector3) -> Vector3:
-	return center + (pos - center + box * 0.5).posmodv(box) - box * 0.5
+static func _show_specks(pool: MultiMeshInstance3D, count: int) -> void:
+	pool.visible = count > 0
+	if pool.multimesh.visible_instance_count != count:
+		pool.multimesh.visible_instance_count = count
 
 
 func _build_pools() -> void:
+	_motes = _speck_pool("PollenMotes", MAX_MOTES, Color(1.0, 0.95, 0.72, 0.75), MOTE_BOX, 404)
+	_rain = _speck_pool("Drizzle", MAX_DRIZZLE, Color(0.88, 0.94, 0.98, 0.42), RAIN_BOX, 405)
+	_mote_material = _motes.material_override
+	_rain_material = _rain.material_override
+	_rain_material.set_shader_parameter(&"drift", 0.0)
+
+
+func _speck_pool(node_name: String, count: int, color: Color, box: Vector3, seed_val: int) -> MultiMeshInstance3D:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 404
-	for i: int in MAX_MOTES:
-		_mote_seeds.append(Vector3(rng.randf(), rng.randf(), rng.randf()) * MOTE_BOX)
-	for i: int in MAX_DRIZZLE:
-		_rain_seeds.append(Vector3(rng.randf(), rng.randf(), rng.randf()) * RAIN_BOX)
-	_motes = _speck_pool("PollenMotes", MAX_MOTES, Color(1.0, 0.95, 0.72, 0.75))
-	_rain = _speck_pool("Drizzle", MAX_DRIZZLE, Color(0.88, 0.94, 0.98, 0.42))
-
-
-func _speck_pool(node_name: String, count: int, color: Color) -> MultiMeshInstance3D:
+	rng.seed = seed_val
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE
 	var multi: MultiMesh = MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
 	multi.mesh = quad
 	multi.instance_count = count
 	multi.visible_instance_count = 0
 	# Fixed bounds: the pool follows the player, so never let it be culled.
 	multi.custom_aabb = AABB(Vector3.ONE * -400.0, Vector3.ONE * 800.0)
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = color
-	material.albedo_texture = _soft_dot()
-	material.disable_receive_shadows = true
+	for i: int in count:
+		multi.set_instance_custom_data(i, Color(rng.randf() * box.x, rng.randf() * box.y, rng.randf() * box.z, 0.11 if node_name == "Drizzle" else rng.randf_range(0.10, 0.24)))
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = load("res://shaders/specks.gdshader")
+	material.set_shader_parameter(&"box", box)
+	material.set_shader_parameter(&"tint", color)
 	var pool: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	pool.name = node_name
 	pool.multimesh = multi
@@ -224,17 +222,3 @@ func _speck_pool(node_name: String, count: int, color: Color) -> MultiMeshInstan
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	return pool
-
-
-static func _soft_dot() -> GradientTexture2D:
-	var gradient: Gradient = Gradient.new()
-	gradient.set_color(0, Color.WHITE)
-	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
-	var texture: GradientTexture2D = GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.width = 32
-	texture.height = 32
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(0.5, 0.0)
-	return texture

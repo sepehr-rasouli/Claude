@@ -12,17 +12,13 @@ uniform vec3 sand_light : source_color = vec3(0.95, 0.83, 0.58);
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 varying vec3 world_pos;
 
-float hash(vec2 p) {
-	p = fract(p * vec2(0.1031, 0.1030));
-	p += dot(p, p.yx + 33.33);
-	return fract((p.x + p.y) * p.x);
-}
+// Smooth noise, 64 cells across and repeating. Reading it is far cheaper on a
+// phone than working it out three times for every pixel, and its mipmaps stop
+// distant ground from shimmering.
+uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap, hint_default_white;
 
 float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return texture(noise_map, p / 64.0).r;
 }
 
 void vertex() {

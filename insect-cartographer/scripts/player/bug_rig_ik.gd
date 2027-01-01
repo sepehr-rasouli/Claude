@@ -18,8 +18,8 @@ var tucked: bool = false
 var _hips: PackedVector3Array = PackedVector3Array()
 var _rest_feet: PackedVector3Array = PackedVector3Array()
 var _feet: PackedVector3Array = PackedVector3Array()
-var _uppers: Array[MeshInstance3D] = []
-var _lowers: Array[MeshInstance3D] = []
+var _uppers: MultiMesh
+var _lowers: MultiMesh
 var _body: Node3D
 var _shell_l: Node3D
 var _shell_r: Node3D
@@ -138,30 +138,43 @@ func _pose_legs(delta: float, grounded: bool) -> void:
 		var hip: Vector3 = _hips[i] + Vector3(0.0, _body.position.y, 0.0)
 		var side: float = signf(hip.x)
 		var knee: Vector3 = solve_two_bone_ik(hip, _feet[i], Vector3(side * 0.55, 1.0, 0.0), UPPER_LEN, LOWER_LEN)
-		_place_segment(_uppers[i], hip, knee)
-		_place_segment(_lowers[i], knee, _feet[i])
+		_uppers.set_instance_transform(i, _segment(hip, knee))
+		_lowers.set_instance_transform(i, _segment(knee, _feet[i]))
 
 
-static func _place_segment(segment: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+static func _segment(from: Vector3, to: Vector3) -> Transform3D:
 	var along: Vector3 = to - from
 	var length: float = maxf(along.length(), 0.001)
 	var y: Vector3 = along / length
 	var x: Vector3 = MathNoise.any_tangent(y)
-	segment.transform = Transform3D(Basis(x, y * length, x.cross(y)), from)
+	return Transform3D(Basis(x, y * length, x.cross(y)), from)
 
 
 func _build_legs() -> void:
 	var dark: StandardMaterial3D = _flat(Color("22302b"), 0.45)
-	var upper: ArrayMesh = _segment_mesh(0.15, 0.10)
-	var lower: ArrayMesh = _segment_mesh(0.10, 0.035)
+	_uppers = _leg_pool(_segment_mesh(0.15, 0.10), dark, "Uppers")
+	_lowers = _leg_pool(_segment_mesh(0.10, 0.035), dark, "Lowers")
 	for i: int in LEG_COUNT:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var row: int = i >> 1
 		_hips.append(Vector3(side * 0.52, -0.12, [-0.78, -0.10, 0.62][row]))
 		_rest_feet.append(Vector3(side * [1.62, 1.95, 1.70][row], -GameConfig.GROUND_CLEARANCE, [-1.75, 0.10, 1.80][row]))
 		_feet.append(_rest_feet[i])
-		_uppers.append(MeshUtils.add_mesh_instance(self, upper, dark, "Upper%d" % i))
-		_lowers.append(MeshUtils.add_mesh_instance(self, lower, dark, "Lower%d" % i))
+
+
+# Six of the same are one draw call.
+func _leg_pool(mesh: ArrayMesh, material: Material, node_name: String) -> MultiMesh:
+	var multi: MultiMesh = MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = LEG_COUNT
+	multi.custom_aabb = AABB(Vector3.ONE * -3.5, Vector3.ONE * 7.0)
+	var pool: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	pool.name = node_name
+	pool.multimesh = multi
+	pool.material_override = material
+	add_child(pool)
+	return multi
 
 
 static func _segment_mesh(r0: float, r1: float) -> ArrayMesh:
@@ -211,6 +224,28 @@ func _build_body() -> void:
 			_wing_r = wing
 		_antennae.append(_build_antenna(side, dark))
 	_build_satchel(brass)
+	_merge_still_parts()
+
+
+# Belly, head, eyes and map roll never move against each other, so they become
+# one mesh, and the glints in the eyes another.
+func _merge_still_parts() -> void:
+	var dull: Array[MeshInstance3D] = []
+	var bright: Array[MeshInstance3D] = []
+	for node: Node in _body.find_children("*", "MeshInstance3D", true, false):
+		var part: MeshInstance3D = node as MeshInstance3D
+		if part.name.begins_with("Glint"):
+			bright.append(part)
+		elif part.get_parent() == _body and part.material_override != _shell_material or part.get_parent().name.begins_with("Eye"):
+			dull.append(part)
+	var solid: StandardMaterial3D = MeshUtils.vertex_color_material(0.4)
+	MeshUtils.add_mesh_instance(_body, MeshUtils.merge(_body, dull), solid, "Torso")
+	var glow: StandardMaterial3D = MeshUtils.vertex_color_material(1.0)
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	MeshUtils.add_mesh_instance(_body, MeshUtils.merge(_body, bright), glow, "Glints")
+	for part: MeshInstance3D in bright + dull:
+		part.get_parent().remove_child(part)
+		part.free()
 
 
 # Half a dome, split along the spine, so the two cases can swing open.

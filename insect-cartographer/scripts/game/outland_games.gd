@@ -340,6 +340,7 @@ func _pickup(at: Vector3, mesh: ArrayMesh) -> Node3D:
 	root.position = at
 	add_child(root)
 	var item: MeshInstance3D = MeshUtils.add_mesh_instance(root, mesh, CreatureMeshes.body_material(), "Item")
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var halo: MeshUtils.Soup = MeshUtils.Soup.new()
 	CreatureMeshes.ring(halo, Vector3.ZERO, 2.2, 0.09, Color("ffe9a0"))
 	var ring: MeshInstance3D = MeshUtils.add_mesh_instance(root, halo.to_mesh(), CreatureMeshes.glow_material(), "Halo")

@@ -11,6 +11,7 @@ var _player: BugController
 var _items: Array[Node3D] = []
 var _kinds: Array[String] = []
 var _time: float = 0.0
+var _meshes: Dictionary[String, Array] = {}
 # Items worth checking each step, sorted out again every 20 mm.
 var _close: Array[int] = []
 var _sorted_at: Vector3 = Vector3.INF
@@ -41,15 +42,22 @@ func wash_up(day: int) -> void:
 		_kinds[i] = kind
 		for child: Node in _items[i].get_children():
 			child.free()
-		var soup: MeshUtils.Soup = MeshUtils.Soup.new()
-		add_shape(soup, kind)
-		MeshUtils.add_mesh_instance(_items[i], soup.to_mesh(), CreatureMeshes.body_material(), "Body")
-		var glint: MeshUtils.Soup = MeshUtils.Soup.new()
-		for k: int in 3:
-			var angle: float = TAU * float(k) / 3.0
-			CreatureMeshes.ball(glint, Vector3(cos(angle) * 1.9, 0.9 + 0.5 * float(k), sin(angle) * 1.9), Vector3(0.13, 0.42, 0.13), Color.WHITE, 4, 2, FriendData.get_trinket(kind)["color"])
-		MeshUtils.add_mesh_instance(_items[i], glint.to_mesh(), CreatureMeshes.glow_material(), "Glint")
+		if not _meshes.has(kind):
+			_meshes[kind] = _build_kind(kind)
+		MeshUtils.add_mesh_instance(_items[i], _meshes[kind][0], CreatureMeshes.body_material(), "Body").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		MeshUtils.add_mesh_instance(_items[i], _meshes[kind][1], CreatureMeshes.glow_material(), "Glint")
 		GameDirector._limit_sight(_items[i], 120.0)
+
+
+# The find itself, and the glints around it.
+static func _build_kind(kind: String) -> Array[ArrayMesh]:
+	var soup: MeshUtils.Soup = MeshUtils.Soup.new()
+	add_shape(soup, kind)
+	var glint: MeshUtils.Soup = MeshUtils.Soup.new()
+	for k: int in 3:
+		var angle: float = TAU * float(k) / 3.0
+		CreatureMeshes.ball(glint, Vector3(cos(angle) * 1.9, 0.9 + 0.5 * float(k), sin(angle) * 1.9), Vector3(0.13, 0.42, 0.13), Color.WHITE, 4, 2, FriendData.get_trinket(kind)["color"])
+	return [soup.to_mesh(), glint.to_mesh()]
 
 
 func get_spot(index: int) -> Vector3:

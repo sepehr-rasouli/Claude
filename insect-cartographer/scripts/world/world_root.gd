@@ -38,6 +38,7 @@ func _ready() -> void:
 	frame_keeper = FrameKeeper.new()
 	frame_keeper.name = "FrameKeeper"
 	add_child(frame_keeper)
+	frame_keeper.relief_changed.connect(_on_relief)
 	_build_light()
 	_build_heights()
 	_build_terrain()
@@ -235,6 +236,8 @@ func _build_terrain() -> void:
 	fallback.albedo_color = Color("6f8a45")
 	fallback.roughness = 0.95
 	_terrain_material = MeshUtils.shader_material("res://shaders/terrain_ground.gdshader", fallback)
+	if _terrain_material is ShaderMaterial:
+		(_terrain_material as ShaderMaterial).set_shader_parameter(&"noise_map", _noise_map())
 	terrain = StaticBody3D.new()
 	terrain.name = "Terrain"
 	terrain.collision_layer = GameConfig.LAYER_WORLD
@@ -258,7 +261,7 @@ func _build_terrain() -> void:
 				normals.append(grid_normals[i])
 				colors.append(grid_colors[i])
 			faces.append_array(verts)
-			MeshUtils.add_mesh_instance(terrain, MeshUtils.mesh_from_arrays(verts, normals, colors), _terrain_material, "Ground%d_%d" % [bx, bz])
+			MeshUtils.add_mesh_instance(terrain, MeshUtils.mesh_from_arrays(verts, normals, colors), _terrain_material, "Ground%d_%d" % [bx, bz]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	var collider: CollisionShape3D = CollisionShape3D.new()
@@ -568,6 +571,11 @@ func _is_menu_open() -> bool:
 	return herbarium_map.is_map_open() or settings_drawer.is_drawer_open()
 
 
+# A page that covers most of the garden.
+func _is_page_open() -> bool:
+	return herbarium_map.is_map_open()
+
+
 func _sync_pause_state() -> void:
 	if not is_inside_tree():
 		return
@@ -577,6 +585,7 @@ func _sync_pause_state() -> void:
 		hud.release_all()
 		ProceduralAudio.set_pen_scratch_active(false)
 	hud.visible = not paused
+	frame_keeper.resting = _is_page_open()
 	camera.set_paused_orbit(paused)
 	get_tree().paused = paused
 
@@ -612,6 +621,42 @@ func _update_count() -> void:
 	hud.set_discovered_count(_count_found(), _beacons.size())
 
 
+# Value noise in 64 by 64 cells that repeats at the edges.
+static func _noise_map() -> ImageTexture:
+	var size: int = 256
+	var cells: int = 64
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(size * size)
+	var grid: PackedFloat32Array = PackedFloat32Array()
+	for i: int in cells * cells:
+		grid.append(MathNoise.hash01(i % cells, i / cells, 17))
+	# The blend between two cells is the same for every cell.
+	var step: int = size / cells
+	var ease_in: PackedFloat32Array = PackedFloat32Array()
+	for i: int in step:
+		ease_in.append(smoothstep(0.0, 1.0, float(i) / float(step)))
+	for y: int in size:
+		var row: int = (y / step) * cells
+		var below: int = ((y / step + 1) % cells) * cells
+		var v: float = ease_in[y % step]
+		for x: int in size:
+			var left: int = x / step
+			var right: int = (left + 1) % cells
+			var u: float = ease_in[x % step]
+			bytes[y * size + x] = int(255.0 * lerpf(lerpf(grid[row + left], grid[row + right], u), lerpf(grid[below + left], grid[below + right], u), v))
+	var image: Image = Image.create_from_data(size, size, false, Image.FORMAT_R8, bytes)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+# The phone cannot keep up even at its lowest resolution: draw less.
+func _on_relief(level: int) -> void:
+	sun.directional_shadow_max_distance = minf(sun.directional_shadow_max_distance, 90.0)
+	if level >= 3:
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+
+
 # --- Settings --------------------------------------------------------------
 
 func _apply_all_settings(settings: Dictionary) -> void:
@@ -633,5 +678,6 @@ func _apply_all_settings(settings: Dictionary) -> void:
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][int(params["msaa"])]
 	RenderingServer.directional_shadow_atlas_set_size(int(params["shadow_size"]), true)
 	sun.directional_shadow_max_distance = float(params["shadow_distance"])
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if quality == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	world_env.environment.glow_enabled = bool(params["glow"])
 	_apply_scene_settings(quality, calm)

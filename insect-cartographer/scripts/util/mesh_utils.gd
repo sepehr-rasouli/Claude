@@ -42,9 +42,13 @@ static func mesh_from_arrays(verts: PackedVector3Array, normals: PackedVector3Ar
 		arrays[Mesh.ARRAY_COLOR] = colors
 	if uvs.size() == verts.size():
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	# Smooth corners are shared by up to six triangles. An index lets the
+	# graphics chip work each of them out once.
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.create_from_arrays(arrays, Mesh.PRIMITIVE_TRIANGLES)
+	tool.index()
+	tool.optimize_indices_for_cache()
+	return tool.commit()
 
 
 ## Tube swept along `points` with one radius per point and rounded-off caps.
@@ -166,6 +170,30 @@ static func add_leaf(soup: Soup, base: Vector3, tip: Vector3, normal: Vector3, h
 		prev_l = l
 		prev_r = r
 		prev_c = c
+
+
+## One mesh out of several parts below `root`, each in its flat colour.
+static func merge(root: Node3D, parts: Array[MeshInstance3D]) -> ArrayMesh:
+	var soup: Soup = Soup.new()
+	for part: MeshInstance3D in parts:
+		var xf: Transform3D = Transform3D.IDENTITY
+		var node: Node3D = part
+		while node != root:
+			xf = node.transform * xf
+			node = node.get_parent() as Node3D
+		var turn: Basis = xf.basis.inverse().transposed()
+		var tint: Color = (part.material_override as StandardMaterial3D).albedo_color
+		for surface: int in part.mesh.get_surface_count():
+			var arrays: Array = part.mesh.surface_get_arrays(surface)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
+			for i: int in order:
+				soup.verts.append(xf * verts[i])
+				soup.normals.append((turn * normals[i]).normalized())
+				soup.colors.append(tint)
+				soup.uvs.append(Vector2.ZERO)
+	return soup.to_mesh()
 
 
 static func add_mesh_instance(parent: Node3D, mesh: Mesh, material: Material, node_name: String, xf: Transform3D = Transform3D.IDENTITY) -> MeshInstance3D:

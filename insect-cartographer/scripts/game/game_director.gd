@@ -86,6 +86,9 @@ var _combo_left: float = 0.0
 var _speaker: String = ""
 var _chatter: Dictionary[String, float] = {}
 var _chatter_wait: float = 0.0
+var _slow: Dictionary = {}
+var _slow_wait: int = 0
+var _leg_shadows: bool = false
 
 
 ## The page about the Great Table, charted like any landmark.
@@ -435,12 +438,17 @@ func _physics_process(delta: float) -> void:
 	trials.enabled = not on_the_gap
 	wilds.peaceful = pond.peaceful
 	events.enabled = quest_state("first_ink") == Quest.DONE and not on_the_gap and not trials.is_running() and _fainting < 0.0
+	# What changes slowly is looked up ten times a second.
+	_slow_wait -= 1
+	if _slow_wait <= 0:
+		_slow_wait = 6
+		_slow = {"objective": get_objective(), "eye": _eye_targets(), "talk": get_talk_title(), "compass": _compass_marks()}
 	_hud.set_game_state({
-		"hearts": hearts, "max_hearts": max_hearts(), "ink": ink, "objective": get_objective(),
+		"hearts": hearts, "max_hearts": max_hearts(), "ink": ink, "objective": _slow["objective"],
 		"clock": trials.clock, "course": trials.get_course_name(), "rings": trials.get_progress(),
-		"glow": items.glow, "larvae": items.following, "pollen": items.pollen >= 0, "eye": _eye_targets(),
-		"talk": get_talk_title(), "event": _event_state(), "ride": cricket.unlocked and not on_the_gap, "riding": _player.mounted,
-		"compass": _compass_marks(), "combo": combo, "combo_left": _combo_left / COMBO_SECONDS, "worth": combo_worth(),
+		"glow": items.glow, "larvae": items.following, "pollen": items.pollen >= 0, "eye": _slow["eye"],
+		"talk": _slow["talk"], "event": _event_state(), "ride": cricket.unlocked and not on_the_gap, "riding": _player.mounted,
+		"compass": _slow["compass"], "combo": combo, "combo_left": _combo_left / COMBO_SECONDS, "worth": combo_worth(),
 		"rank": int(_game["rank"]), "rank_share": FriendData.rank_share(int(_game["earned"])),
 	})
 
@@ -553,6 +561,15 @@ func _rest_far_things() -> void:
 		_set_shadows(body, at.distance_to(body.global_position) < SHADOW_RADIUS + (4.0 if body.get_meta(&"shaded", true) else 0.0))
 
 
+## Thin legs cast shadows only where the graphics chip has room for it.
+func set_leg_shadows(on: bool) -> void:
+	_leg_shadows = on
+	for body: Node3D in _bodies:
+		if bool(body.get_meta(&"shaded", true)):
+			body.set_meta(&"shaded", false)
+			_set_shadows(body, true)
+
+
 # Every leg and wing is a draw call of its own in the shadow pass.
 func _set_shadows(body: Node3D, on: bool) -> void:
 	if bool(body.get_meta(&"shaded", true)) == on:
@@ -565,7 +582,7 @@ func _set_shadows(body: Node3D, on: bool) -> void:
 				casters.append(node)
 		body.set_meta(&"casters", casters)
 	for part: GeometryInstance3D in body.get_meta(&"casters"):
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and (_leg_shadows or not part.name.begins_with("Leg")) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # The first visit to each outer land gets a proper welcome.

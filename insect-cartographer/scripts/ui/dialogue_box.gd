@@ -62,7 +62,7 @@ func say(speaker: String, accent: Color, lines: Array[String], choices: Array[St
 		var voice: Dictionary = VoiceData.get_voice(_voice)
 		_pace = voice["pace"]
 		_lilt = voice["lilt"]
-		ProceduralAudio.voices.begin(_voice)
+		ProceduralAudio.voices.begin(_voice, false)
 	_portrait.show_speaker(_voice, accent)
 	_name.add_theme_color_override(&"font_color", accent.darkened(0.45))
 	_card.visible = false

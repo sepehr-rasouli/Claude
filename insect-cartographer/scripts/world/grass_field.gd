@@ -100,6 +100,13 @@ func apply_settings(quality: int, reduced_motion: bool) -> void:
 	focus(_last_focus, true)
 
 
+## Share of the planted grass that is drawn.
+func set_density(share: float) -> void:
+	for scatter: ChunkedScatter in [_blades, _clover, _flowers]:
+		scatter.density = share
+	focus(_last_focus)
+
+
 func set_wetness_sheen(rain_amount: float) -> void:
 	_set_param(&"wetness", clampf(rain_amount, 0.0, 1.0))
 

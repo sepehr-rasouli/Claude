@@ -30,7 +30,13 @@ var show_fps: bool = false
 var _router: InputRouter
 var _player: BugController
 var _silk: SilkManager
+# Marks that follow the world are drawn every frame, cards and buttons only
+# every third. `_canvas` is the layer being drawn.
 var _canvas: Control
+var _live: Control
+var _calm: Control
+var _calm_wait: int = 0
+var _calm_key: int = 0
 var _found: int = 0
 var _total: int = 13
 var _toast_title: String = ""
@@ -62,14 +68,21 @@ var _time: float = 0.0
 func _ready() -> void:
 	layer = 5
 	_font = ThemeDB.fallback_font
-	_canvas = Control.new()
-	_canvas.name = "Canvas"
-	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_canvas)
-	_canvas.draw.connect(_draw_hud)
+	_calm = _layer("Calm", _draw_calm)
+	_live = _layer("Live", _draw_live)
+	_canvas = _live
 	get_viewport().size_changed.connect(_refresh_margins)
 	_refresh_margins()
+
+
+func _layer(node_name: String, painter: Callable) -> Control:
+	var layer: Control = Control.new()
+	layer.name = node_name
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(layer)
+	layer.draw.connect(painter)
+	return layer
 
 
 func attach_dependencies(router: InputRouter, player: BugController, silk: SilkManager) -> void:
@@ -150,7 +163,14 @@ func _process(delta: float) -> void:
 		_feed[i]["age"] = float(_feed[i]["age"]) + delta
 	while not _feed.is_empty() and float(_feed[0]["left"]) <= 0.0:
 		_feed.pop_front()
-	_canvas.queue_redraw()
+	_live.queue_redraw()
+	# A pressed button or a new move shows at once.
+	var key: int = hash([_fingers.values(), _toast_title, _player.move_state if _player != null else 0, _game.get("talk", "")])
+	_calm_wait -= 1
+	if _calm_wait <= 0 or key != _calm_key:
+		_calm_wait = 3
+		_calm_key = key
+		_calm.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -257,22 +277,34 @@ func _on_anchor_feedback(message: String) -> void:
 
 # --- Drawing ---------------------------------------------------------------
 
-func _draw_hud() -> void:
+func _draw_live() -> void:
 	if _router == null or _player == null:
 		return
+	_canvas = _live
 	if _hurt > 0.0:
 		_draw_edges(Color(0.75, 0.12, 0.05, 0.55 * _hurt))
 	if not _game.is_empty():
 		_draw_eye()
 		_draw_event()
-		_draw_objective()
+		_draw_goal_mark()
 		_draw_compass()
-	_draw_status()
 	_draw_reticle()
 	_draw_survey()
 	if _router.stick_active:
 		_draw_stick()
-	elif _router.touch_mode:
+	var dark: float = maxf(fade, _fade_out / _fade_span)
+	if dark > 0.0:
+		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.07, 0.05, 0.03, dark))
+
+
+func _draw_calm() -> void:
+	if _router == null or _player == null:
+		return
+	_canvas = _calm
+	if not _game.is_empty():
+		_draw_objective()
+	_draw_status()
+	if _router.touch_mode and not _router.stick_active:
 		_draw_stick_rest()
 	for action: StringName in ORDER:
 		if _is_shown(action):
@@ -286,9 +318,6 @@ func _draw_hud() -> void:
 	_draw_trial()
 	if show_fps:
 		_outlined("%d fps" % Engine.get_frames_per_second(), Vector2(_canvas.size.x * 0.5, _canvas.size.y - _margins.w - 74.0), 16)
-	var dark: float = maxf(fade, _fade_out / _fade_span)
-	if dark > 0.0:
-		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.07, 0.05, 0.03, dark))
 
 
 func _draw_status() -> void:
@@ -360,7 +389,11 @@ func _draw_objective() -> void:
 		var size: Vector2 = _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, 280.0, 17)
 		_canvas.draw_style_box(_chip(), Rect2(at, size + Vector2(30.0, 16.0)))
 		_canvas.draw_multiline_string(_font, at + Vector2(15.0, 24.0), text, HORIZONTAL_ALIGNMENT_LEFT, 280.0, 17, -1, UiKit.INK)
-	var pos: Vector3 = goal["pos"]
+
+
+# An arrow at the edge of the screen, or a diamond over the goal.
+func _draw_goal_mark() -> void:
+	var pos: Vector3 = _game["objective"]["pos"]
 	var lens: Camera3D = get_viewport().get_camera_3d()
 	if not pos.is_finite() or lens == null:
 		return
