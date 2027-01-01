@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'games.chicky.wings'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'games.chicky.wings'
+        minSdk 24
+        targetSdk 35
+        versionCode 5
+        versionName '2.3.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Swap in your own upload key before publishing to Google Play.
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
