@@ -23,14 +23,16 @@ const FOOT_REACH: float = 4.6
 const LATCH_REACH: float = 5.0
 const WARNING_SECONDS: float = 1.7
 const SHIVER_SECONDS: float = 1.3
-## Left flank, right flank and belly.
-const LATCHES: Array[Vector3] = [Vector3(-14.2, 3.4, 1.0), Vector3(14.2, 3.4, 1.0), Vector3(0.0, -11.2, 3.0)]
+## Left flank, right flank and nose.
+const LATCHES: Array[Vector3] = [Vector3(-14.2, 3.4, 1.0), Vector3(14.2, 3.4, 1.0), Vector3(0.0, 7.7, -23.5)]
 const RIBBON_WIDE: float = 6.0
 const SLEEP: float = 230.0
 const DANCE_SECONDS: float = 14.0
 ## The tune in semitones, one note each beat. -1 rests.
 const TUNE: Array[int] = [7, 12, 16, 12, 14, 11, 7, -1, 9, 12, 17, 16, 14, -1, 12, -1, 7, 12, 16, 19, 17, 16, 14, 11, 12, -1, 7, -1, 12, -1, -1, -1]
 const BEAT: float = 0.42
+## It stands a while after throwing somebody off, as if it were sorry.
+const REST_SECONDS: float = 9.0
 
 ## Catches matter only while the story asks for them.
 var hunting: bool = false
@@ -55,6 +57,7 @@ var _dancing: float = 0.0
 ## Where a beetle that stands still is standing, in the giant's own space.
 var _stand_at: Vector3 = Vector3.INF
 var _note: int = 0
+var _rest: float = 0.0
 
 
 func setup(player: BugController, height_fn: Callable, flags: Array) -> void:
@@ -121,6 +124,19 @@ func get_goal(at: Vector3) -> Vector3:
 	return best
 
 
+## Brings the giant to the part of its round nearest to `at`, but no nearer than
+## it takes to come walking out of the haze.
+func bring_near(at: Vector3) -> void:
+	var best: int = 0
+	var best_d: float = INF
+	for i: int in ChapterData.ROUTE.size():
+		var gap: float = ChapterData.ROUTE[i].distance_to(Vector2(at.x, at.z))
+		if gap > 130.0 and gap < best_d:
+			best_d = gap
+			best = i
+	place(_length[best] / _length[-1])
+
+
 ## Puts the giant somewhere on its round, from 0 to 1.
 func place(share: float) -> void:
 	_along = fposmod(share, 1.0) * _length[-1]
@@ -145,8 +161,12 @@ func _physics_process(delta: float) -> void:
 			if TUNE[_note] >= 0:
 				sang.emit(TUNE[_note])
 			_note += 1
+	elif _rest > 0.0:
+		_rest -= delta
 	elif _shiver < 0.0:
-		_along = fposmod(_along + PACE * delta, _length[-1])
+		# It slows down for somebody reaching for the ribbon.
+		var pace: float = 0.55 if not aboard and _player.global_position.distance_to(get_goal(_player.global_position)) < 34.0 else 1.0
+		_along = fposmod(_along + PACE * pace * delta, _length[-1])
 	var at: Vector2 = _spot(_along)
 	var ahead: Vector2 = _spot(_along + 14.0) - at
 	_yaw = rotate_toward(_yaw, atan2(-ahead.x, -ahead.y), TURN * delta)
@@ -205,6 +225,7 @@ func _tick_shiver() -> void:
 		_shiver = -1.0
 	elif _shiver > WARNING_SECONDS and _player.wants_to_move():
 		_shiver = -1.0
+		_rest = REST_SECONDS
 		thrown.emit(global_position)
 
 

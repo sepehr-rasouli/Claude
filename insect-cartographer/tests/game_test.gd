@@ -424,17 +424,18 @@ func _test_gap() -> void:
 	await _talk("marigold", 0)
 	await _frames(5)
 	_check(_game.get("on_the_gap") and _player.global_position.y > 340.0 and _player.get("move_state") == SURFACE, "Marigold carries the beetle to the spout")
-	# Take the real shot: anchor at the feet, then aim at the table.
+	# Take the real shot: aim at the table, one tap.
 	var camera: Camera3D = _world.get("camera")
-	_check(_silk.call("try_anchor_action", camera, _player.call("get_silk_anchor_fallback")), "anchors at the spout")
 	var strung: bool = false
 	for pitch: int in 40:
 		camera.call("set_orbit_angles", 0.0, 0.1 - 0.015 * float(pitch))
 		camera.call("snap_to_target")
-		if _silk.call("_aim", camera) and _silk.call("_span_problem", _silk.get("_pending_anchor"), (_silk.get("_hit") as PhysicsIntersectRayResult3D).position) == "":
-			strung = _silk.call("try_anchor_action", camera, _player.global_position)
-			if strung:
-				break
+		var lines: int = (_silk.call("get_lines") as Array).size()
+		_silk.call("try_anchor_action", camera, _player.global_position)
+		strung = (_silk.call("get_lines") as Array).size() > lines
+		if strung:
+			break
+		_silk.call("cancel_pending_anchor")
 	_check(strung, "the line reaches the table")
 	if not strung:
 		return

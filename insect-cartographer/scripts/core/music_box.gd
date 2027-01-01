@@ -3,7 +3,7 @@ extends Node
 ## Plays quiet, never-repeating music from three baked notes. Each hour of the
 ## day has its own scale, pace and colour.
 
-const VOICES: int = 8
+const VOICES: int = 12
 const ROOT_HZ: float = 220.0
 
 # scale: semitones above the root. beat: seconds. density: chance of a note.
@@ -17,10 +17,17 @@ const TUNES: Array[Dictionary] = [
 
 var mood: int = 0
 var buffers: Dictionary = {}
+## 0 is a walk in the grass. Gliding and rolling add a running figure on top, and
+## `dance` adds a beat.
+var energy: float = 0.0
+var dance: bool = false
 
 var _voices: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _clock: float = 1.5
+var _half: float = 0.0
+var _run: int = 0
+var _lively: float = 0.0
 var _step: int = 0
 var _degree: int = 3
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -45,10 +52,12 @@ func stop() -> void:
 func _process(delta: float) -> void:
 	if buffers.is_empty():
 		return
+	var tune: Dictionary = TUNES[clampi(mood, 0, TUNES.size() - 1)]
+	_lively = move_toward(_lively, 1.0 if dance else energy, delta * 1.2)
+	_tick_run(tune, delta)
 	_clock -= delta
 	if _clock > 0.0:
 		return
-	var tune: Dictionary = TUNES[clampi(mood, 0, TUNES.size() - 1)]
 	_clock += float(tune["beat"])
 	if _clock < 0.0:
 		_clock = float(tune["beat"])
@@ -56,7 +65,7 @@ func _process(delta: float) -> void:
 	var phrase: int = _step / 32
 	var beat: int = _step % 32
 	_step = (_step + 1) % 3200
-	if phrase % 4 == 3:
+	if phrase % 4 == 3 and _lively < 0.3:
 		return
 	var chord: int = (tune["chords"] as Array)[(beat / 8) % 4]
 	if beat % 8 == 0:
@@ -68,6 +77,26 @@ func _process(delta: float) -> void:
 	var scale: Array = tune["scale"]
 	_degree = clampi(_degree + _rng.randi_range(-2, 2), 0, scale.size() - 1)
 	_play(tune["voice"], int(scale[_degree]) + 12, (-15.0 if strong else -19.0) + _rng.randf_range(-2.0, 1.0))
+
+
+# Quick broken chords while the beetle flies or rolls, and a drum for dancing.
+func _tick_run(tune: Dictionary, delta: float) -> void:
+	if _lively < 0.15:
+		_half = 0.0
+		return
+	_half -= delta
+	if _half > 0.0:
+		return
+	_half += float(tune["beat"]) * 0.5
+	var chord: int = (tune["chords"] as Array)[((_step % 32) / 8) % 4]
+	_run = (_run + 1) % 16
+	if dance:
+		if _run % 4 == 0:
+			_play("mus_drum", -12, -9.0)
+		elif _run % 4 == 2:
+			_play("mus_drum", 7, -15.0)
+	if _run % 2 == 0 or _lively > 0.6:
+		_play("mus_harp", chord + [0, 7, 12, 16, 19, 16, 12, 7][_run % 8] + (12 if _lively > 0.8 else 0), lerpf(-27.0, -18.0, _lively))
 
 
 func _play(id: String, semitone: int, volume: float) -> void:

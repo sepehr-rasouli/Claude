@@ -14,6 +14,7 @@ var reduced_motion: bool = false
 ## On a strand the feet pinch in to grip it instead of resting apart.
 var on_line: bool = false
 var tucked: bool = false
+var rolling: bool = false
 
 var _hips: PackedVector3Array = PackedVector3Array()
 var _rest_feet: PackedVector3Array = PackedVector3Array()
@@ -121,7 +122,9 @@ func _pose_legs(delta: float, grounded: bool) -> void:
 		var tripod: float = 0.0 if (i % 2) == ((i >> 1) % 2) else 0.5
 		var phase: float = (_phase + tripod) * TAU
 		var goal: Vector3 = _rest_feet[i]
-		if grounded:
+		if rolling:
+			goal = Vector3(goal.x * 0.42, -0.62, goal.z * 0.42)
+		elif grounded:
 			goal.z += cos(phase) * STRIDE * _gait
 			var lift: float = maxf(sin(phase), 0.0) * LIFT * _gait
 			if on_line:

@@ -142,6 +142,15 @@ func set_music_mood(mood: int) -> void:
 	_night = mood == 4
 
 
+## How lively the music is: 0 on foot, up to 1 in full flight.
+func set_music_energy(energy: float) -> void:
+	_music.energy = energy
+
+
+func set_dance(on: bool) -> void:
+	_music.dance = on
+
+
 func apply_volumes(m: float, a: float, s: float, music: float = 0.6, voice: float = 0.8) -> void:
 	_set_bus_level(&"Master", m)
 	_set_bus_level(BUS_AMBIENCE, a)
@@ -182,6 +191,7 @@ static func bake_all_buffers() -> Dictionary:
 		"chirp": _wav(_mix(_tone(0.11, 2600.0, 3400.0, 14.0, 0.35), _mix(_delay(_tone(0.11, 3300.0, 2500.0, 14.0, 0.35), 0.15), _delay(_tone(0.20, 2700.0, 3700.0, 9.0, 0.35), 0.31)))),
 		"talk": _wav(_mix(_tone(0.09, 420.0, 520.0, 20.0, 0.35), _mix(_delay(_tone(0.09, 560.0, 470.0, 20.0, 0.35), 0.10), _delay(_tone(0.13, 480.0, 640.0, 16.0, 0.35), 0.21)))),
 		"quest": _wav(_mix(_mix(_bell(0.9, 440.0, 4.5, 0.28), _delay(_bell(0.8, 554.37, 4.5, 0.26), 0.10)), _delay(_bell(0.9, 659.25, 4.0, 0.28), 0.20))),
+		"mus_drum": _wav(_mix(_tone(0.22, 190.0, 90.0, 18.0, 0.7), _noise_hit(0.05, 90.0, 0.2, 0.25, 26))),
 		"mus_harp": _wav(_pluck(1.8, MusicBox.ROOT_HZ, 0.7, 25)),
 		"mus_bell": _wav(_bell(2.2, MusicBox.ROOT_HZ, 2.2, 0.42)),
 		"mus_pad": _wav(_pad(4.4, MusicBox.ROOT_HZ, 0.42)),

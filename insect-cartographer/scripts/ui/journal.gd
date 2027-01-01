@@ -319,15 +319,15 @@ func _fill_friends() -> void:
 
 func _fill_outfits() -> void:
 	var owned: Array = SaveManager.get_game()["hats"]
-	_note("%d of %d things to wear. Some come with rank, the rest from friends for life." % [owned.size(), FriendData.HATS.size()])
+	_note("%d of %d things to wear. Some come with rank, some from hidelings, the rest from friends for life." % [owned.size(), FriendData.HATS.size()])
 	for hat: Dictionary in FriendData.HATS:
 		var id: String = hat["id"]
 		if owned.has(id):
-			_row(hat["name"], "Earned at rank %d" % int(hat["rank"]) if hat.has("rank") else "From %s" % QuestData.get_npc(id)["name"], "Take off" if SaveManager.get_game()["hat"] == id else "Put on", true, func() -> void:
+			_row(hat["name"], _origin(hat, "Earned at rank %d", "From %s", "From the hidelings"), "Take off" if SaveManager.get_game()["hat"] == id else "Put on", true, func() -> void:
 				_director.put_on(id)
 				_refresh())
 		else:
-			_row("?", "Rank %d" % int(hat["rank"]) if hat.has("rank") else "%s has one like it" % QuestData.get_npc(id)["name"], "", false, Callable())
+			_row("?", _origin(hat, "Rank %d", "%s has one like it", "The hidelings have one like it"), "", false, Callable())
 	var game: Dictionary = SaveManager.get_game()
 	var rank: int = maxi(int(game["rank"]), 1)
 	_detail.add_child(UiKit.heading("Rank %d: %s" % [rank, FriendData.RANKS[rank - 1]["title"]], 24))
@@ -335,6 +335,14 @@ func _fill_outfits() -> void:
 		_line(_detail, "%d of %d ink earned for the next rank" % [int(game["earned"]), int(FriendData.RANKS[rank]["ink"])], UiKit.INK)
 	for i: int in FriendData.RANKS.size():
 		_line(_detail, "%d  %s" % [i + 1, FriendData.RANKS[i]["title"]], UiKit.MOSS if i < rank else UiKit.INK_SOFT)
+
+
+# Where a thing to wear comes from, in one of three wordings.
+static func _origin(hat: Dictionary, by_rank: String, by_friend: String, by_seed: String) -> String:
+	if hat.has("rank"):
+		return by_rank % int(hat["rank"])
+	var friend: Dictionary = QuestData.get_npc(hat["id"])
+	return by_seed if friend.is_empty() else by_friend % friend["name"]
 
 
 # --- Pieces ----------------------------------------------------------------

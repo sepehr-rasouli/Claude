@@ -2,8 +2,11 @@
 
 A macro-scale exploration game for Godot 4.8-stable. You are a beetle with a map roll, charting a lawn by climbing, gliding and stringing silk.
 
-- **Story:** twenty-one characters and twenty-seven quests in two parts. The first ends on the Great Table, reached by a silk line strung from the watering can. In the second, Hazel, the lost cartographer, comes home and a tin giant walks round the garden.
-- **The Tin Giant:** warn the neighbours, lead sunlight through turning mirrors at three watch places, then catch the giant's ribbon, climb it while it walks and hold still when it shivers. Afterwards it is a ride around the garden.
+- **Story:** twenty-one characters and twenty-eight quests in two parts. The first ends on the Great Table, reached by a silk line strung from the watering can. In the second, Hazel, the lost cartographer, comes home and a tin giant walks round the garden.
+- **The Tin Giant:** warn the neighbours, lead sunlight through turning mirrors at three watch places, then catch the giant's ribbon, climb it while it walks and hold still when it shivers. Afterwards it is a ride around the garden, and a party at the camp ends the story.
+- **Hidelings:** 36 shy seed folk play hide and seek along the walks. Look for a ring of pebbles, a leaf with feet, three bells, a set of pins and a bud that waits for quiet, and listen for giggles. They move to the camp and bring gifts: hats, a longer roll, a heart.
+- **Rolling:** tuck in while walking and the beetle rolls. Slopes make it fast, a jump keeps the speed, and a fast roll bowls over spiders.
+- **Finding the way:** tap the task at the top left and a light flies ahead. Tap again for the next task.
 - **World:** a garden 960 mm across with twenty-one places to chart. Around the old lawn lie a lily pond, a glowing mushroom hollow, a fallen brick wall, a strawberry vale, an ant hill and a jar turned library. Beyond them stand Boot Town, a sandpit with antlion funnels, a stone gnome, a blue teacup, a hollow stump, a cart wheel, a fallen hive and a lit pumpkin.
 - **Open world:** eight rest camps to wake at and fly to, eight giant pencils to climb and survey from, eighteen acorn chests, eight wisps to chase, dandelion clocks that throw you into the air, passing events (a falling star, a seed fall, a gem thief, a golden snail), eight charms of which you wear two (three from rank 7), and Pip, a cricket to ride. A compass strip shows what is around, and the map zooms and takes a pin.
 - **Voices:** everyone speaks gibberish in a voice of their own, one syllable at a time with the text. Creatures mutter when you come near, and the beetle answers. Settings has a volume for it.
@@ -11,7 +14,7 @@ A macro-scale exploration game for Godot 4.8-stable. You are a beetle with a map
 - **Field guide:** 44 creatures, plants and lost things to sketch. Some appear only at night, at noon or in rain, and shy ones flee from fast walkers.
 - **Danger:** four jumping spiders, a frog that sees only what moves, a finch, and rain drops as big as the beetle. Three hearts, healed by dew, ripe berries or the camp. Fainting costs nothing. Settings has a peaceful lawn without hunters.
 - **Tricks:** tuck in your legs to pass for a pebble, trip spiders with low silk, slide down sloping silk, tune silk by its length, bounce on flowers, ride warm air and thistledown, sail a leaf boat by leaning, play a tune on singing mushrooms, roll blueberries, and kick off the air with a bombardier's puff.
-- **Progress:** ink buys six tools with three steps each, and shell colours. Ink earned also raises your rank, from Smudge to Legend, and beads picked up in a quick streak pay up to four times. There are 26 things to wear, 38 feats, nine timed ring courses, three small jobs a day on the notice board, a camp that grows with every few favours, a leaf tent where you choose the hour, and lifts by bumblebee to places you have charted.
+- **Progress:** ink buys six tools with three steps each, and shell colours. Ink earned also raises your rank, from Smudge to Legend, and beads picked up in a quick streak pay up to four times. There are 28 things to wear, 42 feats, nine timed ring courses, three small jobs a day on the notice board, a camp that grows with every few favours, a leaf tent where you choose the hour, and lifts by bumblebee to places you have charted.
 
 Open this folder in Godot 4.8 and press Play, or run `godot --path .`.
 
@@ -23,7 +26,8 @@ Open this folder in Godot 4.8 and press Play, or run `godot --path .`.
 | Silk: tap to anchor, tap to string | silk button | F | R1 |
 | Reel the last line, or cancel an anchor | loop arrow | R | L1 |
 | Hang from a thread, on walls and silk | down arrow | C | B |
-| Tuck in and hide, on the ground (hold) | shell | C | B |
+| Tuck in and hide, or roll while walking (hold) | shell | C | B |
+| Show the way, next task | tap the task | T | D-pad down |
 | Talk (tap), sketch or chart (hold) | pen | E | X |
 | Puff, in the air, once learned | shell | C | B |
 | Whistle for Pip, ride, hop off, once earned | cricket | Q | D-pad up |
@@ -43,7 +47,7 @@ insect-cartographer/
   scripts/core/    game_config  wind_system  save_manager  procedural_audio  music_box  frame_keeper  voice_box
   scripts/data/    landmark_data  surface_meta  guide_data  quest_data  upgrade_data  lawn_layout
                    page_data  board_data  garden_data  voice_data  friend_data
-                   chapter_data
+                   chapter_data  hide_data
   scripts/util/    math_noise  mesh_utils
   scripts/player/  input_router  bug_rig_ik  bug_controller  macro_camera
   scripts/silk/    silk_line  silk_manager
@@ -59,6 +63,7 @@ insect-cartographer/
                    outlands_builder  farlands_builder  chunked_scatter  clear_mask
   tests/           smoke_test  checkpoint_b_test  game_test  outlands_test
                    wilds_test  friends_test  giant_test
+                   play_test
 ```
 
 ## Verification
@@ -79,7 +84,7 @@ Godot 4.8-stable, Linux, 31 December 2026. Commands are in `CLAUDE.md`.
 | Mobile (Vulkan) and Compatibility (OpenGL) renderers | 0 | 0 shader errors, on a software GPU |
 | Android debug export | 0 | signed arm64 APK, no permissions requested |
 
-Version 0.1.0 started on a POCO X7 Pro and then closed within seconds, matching a Godot 4.8 audio bug that 0.1.1 works around. Version 0.1.1 runs there without closing. Versions 0.2.0 to 0.6.0 have not been reported from a phone yet, and frame rate and heat are still unmeasured. Settings can show the frame rate.
+Version 0.1.0 started on a POCO X7 Pro and then closed within seconds, matching a Godot 4.8 audio bug that 0.1.1 works around. Version 0.1.1 runs there without closing. Versions 0.2.0 to 0.7.0 have not been reported from a phone yet, and frame rate and heat are still unmeasured. Settings can show the frame rate.
 Godot prints one shutdown warning about two leaked audio objects. It appears on quit and affects nothing in play.
 
 ## Android export

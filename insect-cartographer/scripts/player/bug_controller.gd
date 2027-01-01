@@ -10,6 +10,7 @@ signal rescued
 signal jumped
 signal puffed
 signal dismounted
+signal rolled(distance: float)
 
 enum MoveState { SURFACE, SILK_WALK, AIRBORNE, RAPPEL, SURVEY, TUCK }
 
@@ -34,6 +35,14 @@ const RIDE_JUMP: float = 1.35
 ## Pip refuses anything steeper than this.
 const RIDE_SLOPE: float = 0.5
 const LEVEL_SETTLE: float = 0.2
+# Rolling: gravity does the work, the stick only nudges.
+const ROLL_PUSH: float = 64.0
+const ROLL_KEEP: float = 34.0
+const ROLL_TOP: float = 92.0
+const ROLL_PULL: float = 1.0
+const ROLL_RADIUS: float = 1.9
+## Fast enough to fly off an edge, and to bowl things over.
+const ROLL_FAST: float = 34.0
 const SHADOW_REACH: float = 130.0
 
 var move_state: MoveState = MoveState.AIRBORNE
@@ -57,6 +66,8 @@ var area_bounds: AABB = AABB()
 var floor_y: float = GameConfig.RESCUE_Y
 var tuck_time: float = 0.0
 var still_time: float = 0.0
+## How quickly a roll dies down on level ground. Less is further.
+var roll_drag: float = 0.55
 ## The bombardier trick: one burst per jump, learned from Cinder.
 var puff_known: bool = false
 ## Riding a cricket: faster and higher, but only on open ground.
@@ -107,6 +118,8 @@ var _survey_beacon: Sketchable
 var _survey_progress: float = 0.0
 var _survey_from: MoveState = MoveState.SURFACE
 var _puff_ready: bool = true
+var _rolling: bool = false
+var _roll_angle: float = 0.0
 var _shadow: MeshInstance3D
 var _shadow_material: StandardMaterial3D
 
@@ -194,6 +207,10 @@ func wants_to_move() -> bool:
 	return _router != null and (_router.move_vec.length() > 0.15 or _router.is_jump_pressed())
 
 
+func is_rolling() -> bool:
+	return _rolling
+
+
 func wear(id: String) -> void:
 	_rig.wear(id)
 
@@ -227,7 +244,7 @@ func walk_speed() -> float:
 
 ## Legs in, playing dead. Hunters lose interest.
 func is_hidden() -> bool:
-	return tuck_time > 0.5
+	return tuck_time > 0.5 and not _rolling
 
 
 ## Is there a roof within `reach` overhead?
@@ -751,8 +768,12 @@ func _end_survey() -> void:
 func _try_tuck() -> bool:
 	if _router == null or not _router.is_held(&"rappel") or _normal.y < 0.25:
 		return false
-	velocity = Vector3.ZERO
 	tuck_time = 0.0
+	_rolling = _move_amount > 0.3 and not mounted
+	if _rolling:
+		velocity = velocity.limit_length(ROLL_TOP)
+	else:
+		velocity = Vector3.ZERO
 	ProceduralAudio.play_footstep(surface_type, 1.0)
 	_set_state(MoveState.TUCK)
 	return true
@@ -760,10 +781,70 @@ func _try_tuck() -> bool:
 
 func _tick_tuck(delta: float) -> void:
 	tuck_time += delta
-	velocity = Vector3.ZERO
+	if _jump_buffer > 0.0 and _rolling:
+		# Out of a roll a jump keeps what the slope gave.
+		var carry: Vector3 = velocity
+		_jump()
+		velocity += carry * 0.75
+		return
 	if not _router.is_held(&"rappel") or _jump_buffer > 0.0:
 		_jump_buffer = 0.0
+		velocity = velocity.limit_length(walk_speed())
 		_set_state(MoveState.SURFACE)
+		return
+	if not _rolling:
+		velocity = Vector3.ZERO
+		_rolling = _move_amount > 0.5 and tuck_time > 0.15
+		if not _rolling:
+			return
+	_tick_roll(delta)
+
+
+func _tick_roll(delta: float) -> void:
+	velocity -= _normal * velocity.dot(_normal)
+	var downhill: Vector3 = Vector3.DOWN + _normal * _normal.y
+	velocity += downhill * (GameConfig.GRAVITY_ACCEL * ROLL_PULL * delta)
+	var speed: float = velocity.length()
+	if _move_amount > 0.1:
+		# A push gets a roll going, and after that it only steers.
+		if speed < ROLL_KEEP:
+			velocity += _move_dir * (_move_amount * ROLL_PUSH * delta)
+		if speed > 4.0 and velocity.normalized().dot(_move_dir) > -0.5:
+			velocity = _turn_toward(velocity.normalized(), _move_dir, 3.2, delta) * velocity.length()
+	velocity *= exp(-(roll_drag if _move_amount > 0.1 else 2.6) * delta)
+	velocity = velocity.limit_length(ROLL_TOP)
+	speed = velocity.length()
+	if speed < 2.0 and _move_amount < 0.1:
+		_rolling = false
+		tuck_time = 0.0
+		velocity = Vector3.ZERO
+		return
+	current_fwd = MathNoise.tangent(velocity, _normal, current_fwd)
+	var distance: float = speed * delta
+	var steps: int = maxi(ceili(distance / STEP_LENGTH), 1)
+	for i: int in steps:
+		var was: Vector3 = _normal
+		if not _advance(distance / float(steps)):
+			_detach(0.0)
+			return
+		if was.dot(_normal) < 0.6:
+			# A wall, or a sharp edge.
+			ProceduralAudio.play_sfx("land", 1.2, -5.0)
+			if _cam != null:
+				_cam.add_trauma(clampf(speed / ROLL_TOP, 0.1, 0.5))
+			velocity = Vector3.ZERO
+			_set_state(MoveState.SURFACE)
+			return
+		if speed > ROLL_FAST and velocity.dot(_normal - was) > 0.05 * speed and velocity.y > 2.0:
+			# Over a crest at speed: let go of the ground.
+			_detach(0.12)
+			velocity += Vector3.UP * speed * 0.25
+			return
+	var turn: float = _roll_angle
+	_roll_angle = fposmod(_roll_angle + distance / ROLL_RADIUS, TAU)
+	if _roll_angle < turn:
+		ProceduralAudio.play_footstep(surface_type, 0.5 + speed / ROLL_TOP)
+	rolled.emit(distance)
 
 
 # --- Shared ----------------------------------------------------------------
@@ -779,6 +860,7 @@ func _set_state(next: MoveState) -> void:
 		dismount()
 	if next != MoveState.TUCK:
 		tuck_time = 0.0
+		_rolling = false
 	if next == MoveState.SURFACE:
 		float_time = 0.0
 	if next == MoveState.SURFACE or next == MoveState.SILK_WALK:
@@ -828,6 +910,13 @@ func _update_presentation(delta: float) -> void:
 	if _rig_pos.distance_squared_to(global_position) > 16.0:
 		_rig_pos = global_position
 	_rig.global_transform = Transform3D(_rig_basis, _rig_pos + (_rig_basis.y * saddle_lift if mounted else Vector3.ZERO))
+	if _rolling:
+		# End over end, around the middle of the body.
+		var heart: Vector3 = _rig.global_position + _rig_basis.y * 0.1
+		_rig.global_transform = Transform3D(Basis(_rig_basis.x, -_roll_angle), heart - Basis(_rig_basis.x, -_roll_angle) * (heart)) * _rig.global_transform
+	elif _roll_angle != 0.0:
+		_roll_angle = 0.0
+	_rig.rolling = _rolling
 	_rig.reduced_motion = reduced_motion
 	_rig.on_line = move_state == MoveState.SILK_WALK or (move_state == MoveState.SURVEY and _survey_from == MoveState.SILK_WALK)
 	var on_feet: bool = move_state == MoveState.SURFACE or move_state == MoveState.SILK_WALK or move_state == MoveState.SURVEY

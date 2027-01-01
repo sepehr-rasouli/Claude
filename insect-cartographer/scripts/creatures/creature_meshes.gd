@@ -985,7 +985,7 @@ static func add_wearable(id: String, parent: Node3D) -> void:
 		return
 	var loose: Node3D = Node3D.new()
 	loose.name = "Wearable"
-	if hat.has("rank") or id == "bramble":
+	if QuestData.get_npc(id).is_empty() or id == "bramble":
 		var soup: MeshUtils.Soup = MeshUtils.Soup.new()
 		_hat(soup, id)
 		_materials()
@@ -1026,6 +1026,16 @@ static func _hat(soup: MeshUtils.Soup, id: String) -> void:
 				var angle: float = TAU * float(i) / 6.0
 				var r: float = 0.92 if i < 6 else 0.0
 				ball(soup, Vector3(cos(angle) * r, 0.92 if i < 6 else 1.24, sin(angle) * r), Vector3(0.2, 0.13, 0.2), Color("fff6e4"), 8, 5)
+		"sprout":
+			MeshUtils.add_tube(soup, PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.9, 0.0)]), PackedFloat32Array([0.12, 0.08]), 6, Color("5f9a3a"), Color("7fb84a"))
+			for side: float in [-1.0, 1.0]:
+				MeshUtils.add_leaf(soup, Vector3(0.0, 0.85, 0.0), Vector3(1.25 * side, 1.45, 0.0), Vector3.UP, 0.42, 0.15, Color("5f9a3a"), Color("b4e86a"), 5)
+		"leafcrown":
+			for i: int in 9:
+				var angle: float = TAU * float(i) / 9.0
+				var out: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
+				MeshUtils.add_leaf(soup, out * 0.85, out * 1.35 + Vector3.UP * 1.0, out, 0.36, 0.2, Color("4f8f30"), Color("c8f078") if i % 3 > 0 else Color("ffd257"), 5)
+				ball(soup, out * 0.9 + Vector3.UP * 0.1, Vector3.ONE * 0.2, [Color("d8402e"), Color("ffd257"), Color("f4efe2")][i % 3], 6, 4)
 		"crown":
 			MeshUtils.add_tube(soup, PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.42, 0.0)]), PackedFloat32Array([0.9, 0.95]), 14, Color("e0a82a"), Color("f8d860"))
 			for i: int in 7:

@@ -13,6 +13,7 @@ const MAP: StringName = &"map"
 const PAUSE: StringName = &"pause"
 const JOURNAL: StringName = &"journal"
 const RIDE: StringName = &"ride"
+const TASK: StringName = &"task"
 const ORDER: Array[StringName] = [JUMP, SILK, SURVEY, REEL, RAPPEL, MAP, PAUSE, JOURNAL, RIDE]
 ## Half the width of the compass strip, and the angle it shows to each side.
 const STRIP_HALF: float = 190.0
@@ -63,6 +64,10 @@ var _combo_pop: float = 0.0
 var _fade_out: float = 0.0
 var _fade_span: float = 1.0
 var _time: float = 0.0
+
+
+var _task_rect: Rect2 = Rect2()
+var _toast_bottom: float = 0.0
 
 
 func _ready() -> void:
@@ -192,6 +197,11 @@ func _handle_press(finger: int, pos: Vector2, pressed: bool) -> void:
 			_router.set_virtual_action(_fingers[finger], false)
 			_fingers.erase(finger)
 			get_viewport().set_input_as_handled()
+		return
+	if _task_rect.has_point(pos):
+		_fingers[finger] = TASK
+		_router.set_virtual_action(TASK, true)
+		get_viewport().set_input_as_handled()
 		return
 	for action: StringName in ORDER:
 		if _is_shown(action) and pos.distance_to(_center(action)) <= _radius(action) * 1.18:
@@ -384,10 +394,15 @@ func _draw_edges(color: Color) -> void:
 func _draw_objective() -> void:
 	var goal: Dictionary = _game["objective"]
 	var text: String = goal["text"]
+	_task_rect = Rect2()
 	if not text.is_empty():
 		var at: Vector2 = Vector2(_margins.x + 24.0, _margins.y + 142.0)
 		var size: Vector2 = _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, 280.0, 17)
-		_canvas.draw_style_box(_chip(), Rect2(at, size + Vector2(30.0, 16.0)))
+		_task_rect = Rect2(at, size + Vector2(54.0, 16.0))
+		_canvas.draw_style_box(_chip(), _task_rect)
+		# A chevron: this can be pressed.
+		var tip: Vector2 = Vector2(_task_rect.end.x - 15.0, _task_rect.get_center().y)
+		_canvas.draw_polyline(PackedVector2Array([tip + Vector2(-6.0, -6.0), tip, tip + Vector2(-6.0, 6.0)]), UiKit.RUST, 2.5, true)
 		_canvas.draw_multiline_string(_font, at + Vector2(15.0, 24.0), text, HORIZONTAL_ALIGNMENT_LEFT, 280.0, 17, -1, UiKit.INK)
 
 
@@ -483,6 +498,9 @@ func _strip_mark(middle: Vector2, pos: Vector3, kind: String) -> void:
 
 func _diamond(at: Vector2, r: float, color: Color) -> void:
 	var points: PackedVector2Array = PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r * 0.78, 0.0), at + Vector2(0.0, r), at + Vector2(-r * 0.78, 0.0)])
+	# Far off the screen the corners fall together, and there is nothing to fill.
+	if absf(at.x) > 20000.0 or absf(at.y) > 20000.0:
+		return
 	_canvas.draw_colored_polygon(points, color)
 	points.append(points[0])
 	_canvas.draw_polyline(points, UiKit.INK, 1.8, true)
@@ -567,8 +585,10 @@ func _draw_trial() -> void:
 		return
 	var middle: float = _canvas.size.x * 0.5
 	if float(_game["clock"]) >= 0.0:
-		_outlined("%.1f" % float(_game["clock"]), Vector2(middle, _margins.y + 104.0), 44)
-		_outlined("%s   ring %s" % [_game["course"], _game["rings"]], Vector2(middle, _margins.y + 132.0), 19)
+		# Below a message, never on top of it.
+		var top: float = maxf(_margins.y + 104.0, _toast_bottom + 46.0 if _toast_left > 0.0 else 0.0)
+		_outlined("%.1f" % float(_game["clock"]), Vector2(middle, top), 44)
+		_outlined("%s   ring %s" % [_game["course"], _game["rings"]], Vector2(middle, top + 28.0), 19)
 		return
 	var carried: PackedStringArray = PackedStringArray()
 	if float(_game["glow"]) > 0.0:
@@ -712,7 +732,7 @@ func _draw_prompt() -> void:
 	elif bool(_game.get("riding", false)) and not touch:
 		text = "Space to leap   Q to hop off"
 	elif _hint_left > 0.0 and not touch:
-		text = "WASD walk   Shift creep   Space jump, hold to glide   F silk   E pen   C tuck   B journal   M map"
+		text = "WASD walk   Shift creep   Space jump, hold to glide   F silk   E pen   C tuck and roll   T show the way   B journal   M map"
 	elif _hint_left > 0.0:
 		text = "Left thumb walks, right thumb looks. Hold jump to glide"
 	if text.is_empty():
@@ -731,15 +751,19 @@ func _draw_toast() -> void:
 		return
 	var fade: float = minf(minf(_toast_left / 0.5, _toast_age / 0.25), 1.0)
 	var title_size: Vector2 = UiKit.serif().get_string_size(_toast_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
+	var most: float = minf(_canvas.size.x * 0.5, 660.0)
 	var note_size: Vector2 = _font.get_string_size(_toast_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
+	if note_size.x > most:
+		note_size = _font.get_multiline_string_size(_toast_subtitle, HORIZONTAL_ALIGNMENT_CENTER, most, 19)
 	var width: float = maxf(title_size.x, note_size.x) + 64.0
-	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5, _margins.y + (66.0 if not _game.is_empty() else 26.0)), Vector2(width, 92.0))
+	var rect: Rect2 = Rect2(Vector2((_canvas.size.x - width) * 0.5, _margins.y + (66.0 if not _game.is_empty() else 26.0)), Vector2(width, 66.0 + maxf(note_size.y, 26.0)))
+	_toast_bottom = rect.end.y
 	var box: StyleBoxFlat = _chip()
 	box.bg_color = Color(UiKit.PAPER, 0.94 * fade)
 	box.border_color = Color(UiKit.BRASS, fade)
 	_canvas.draw_style_box(box, rect)
 	_canvas.draw_string(UiKit.serif(), rect.position + Vector2((width - title_size.x) * 0.5, 42.0), _toast_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(UiKit.INK, fade))
-	_canvas.draw_string(_font, rect.position + Vector2((width - note_size.x) * 0.5, 72.0), _toast_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(UiKit.INK_SOFT, fade))
+	_canvas.draw_multiline_string(_font, rect.position + Vector2(20.0, 72.0), _toast_subtitle, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, 19, -1, Color(UiKit.INK_SOFT, fade))
 
 
 func _chip() -> StyleBoxFlat:

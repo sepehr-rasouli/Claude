@@ -100,6 +100,23 @@ func respawn_snacks() -> void:
 
 
 ## Nearest open thing of a kind, or Vector3.INF.
+## The torn page nearest to `from` that is still out there, or -1.
+func nearest_page(from: Vector3) -> int:
+	var best: int = -1
+	var pages: Array = _pickups["page"]
+	for i: int in pages.size():
+		var page: Node3D = pages[i]
+		if page.visible and (best < 0 or from.distance_squared_to(page.global_position) < from.distance_squared_to((pages[best] as Node3D).global_position)):
+			best = i
+	return best
+
+
+## Somewhere near that page. The riddle has to do the rest.
+func page_area(index: int) -> Vector3:
+	var angle: float = float(index) * 2.4
+	return (_pickups["page"][index] as Node3D).global_position + Vector3(cos(angle), 0.0, sin(angle)) * 18.0
+
+
 func nearest(kind: String, from: Vector3) -> Vector3:
 	var best: Vector3 = Vector3.INF
 	var spots: PackedVector3Array = PackedVector3Array()

@@ -26,6 +26,8 @@ const SLEEP_RADIUS: float = 125.0
 const SHADOW_RADIUS: float = 52.0
 const REGION_RADIUS: float = 58.0
 const PUFF_REACH: float = 18.0
+## Further than this, the giant comes to meet whoever is looking for it.
+const GIANT_FAR: float = 250.0
 const CONFETTI: Array[Color] = [Color("ffd257"), Color("f08ab8"), Color("6fd0ff"), Color("9fe07a"), Color("ff9a4a"), Color("fff6e0")]
 ## Seconds to reach the next bead of a streak.
 const COMBO_SECONDS: float = 7.0
@@ -58,6 +60,9 @@ var trinkets: TrinketField
 var sparkles: Sparkles
 var mirrors: LightMirrors
 var giant: TinGiant
+var hidelings: Hidelings
+var guide: GuideFly
+var evening: LongEvening
 ## Beads picked up in a row, each within a few seconds of the last.
 var combo: int = 0
 var on_the_gap: bool = false
@@ -160,6 +165,14 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	giant.name = "TinGiant"
 	add_child(giant)
 	giant.setup(_player, world.sample_height, _game["flags"])
+	hidelings = Hidelings.new()
+	hidelings.name = "Hidelings"
+	add_child(hidelings)
+	hidelings.setup(world, clearings, world.get_beacons()[0].global_position, _game["flags"])
+	guide = GuideFly.new()
+	guide.name = "Guide"
+	add_child(guide)
+	guide.setup(_player)
 	_build_people()
 	_build_creatures()
 	_bodies.append_array(npcs.values())
@@ -191,6 +204,7 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	_wire_wilds()
 	_wire_friends()
 	_wire_chapter()
+	_wire_hidelings()
 	hearts = clampi(int(_game["hearts"]), 1, max_hearts())
 	items.set_larva_home(npcs["dot"].position)
 	_sync_quests()
@@ -327,8 +341,89 @@ func _on_latch(index: int) -> void:
 	_hud.show_toast("It is a music box", "Stay for the song. Then tell Hazel", 6.0)
 
 
+func _wire_hidelings() -> void:
+	hidelings.found.connect(_on_hideling)
+	hidelings.giggled.connect(func(at: Vector3) -> void:
+		if on_the_gap or not _speaker.is_empty():
+			return
+		var gap: float = at.distance_to(_player.global_position)
+		ProceduralAudio.voices.babble("hideling", 2 + randi() % 3, 6.0, lerpf(-5.0, -17.0, gap / Hidelings.GIGGLE_RADIUS)))
+	hidelings.chimed.connect(func(note: int, _at: Vector3) -> void:
+		ProceduralAudio.play_sfx("curio_chime", [0.75, 1.0, 1.5][note], -3.0))
+	hidelings.hopped.connect(func(at: Vector3) -> void:
+		ProceduralAudio.play_sfx("bounce", 1.6, -7.0)
+		sparkles.burst(at, [Color("b8e068"), Color("6fb03a")], 8, 14.0))
+	hidelings.toppled.connect(func(_at: Vector3) -> void:
+		ProceduralAudio.play_sfx("thud", 1.7, -4.0)
+		ProceduralAudio.play_sfx("step_hard", 0.8, 0.0)
+		_world.camera.add_trauma(0.25))
+	_player.rolled.connect(func(distance: float) -> void:
+		add_stat("rolled", distance)
+		if _player.velocity.length() < BugController.ROLL_FAST:
+			return
+		for spider: JumpingSpider in spiders:
+			if spider.global_position.distance_to(_player.global_position) < 6.0 and spider.hunt != JumpingSpider.Hunt.RECOVER:
+				spider.stun()
+				add_stat("bowled", 1.0)
+				ProceduralAudio.play_sfx("thud", 1.3, -3.0)
+				_world.camera.add_trauma(0.4)
+				_hud.show_toast("Strike!", "It will need a moment", 2.0))
+	_apply_hide_gifts()
+
+
+func _on_hideling(index: int, at: Vector3) -> void:
+	set_flag("hide_%d" % index)
+	var found: int = hidelings.count()
+	max_stat("hidelings", float(found))
+	add_ink(HideData.INK)
+	sparkles.burst(at + Vector3.UP * 2.0, CONFETTI, 36, 26.0)
+	ProceduralAudio.play_sfx("quest", 1.5, -6.0)
+	ProceduralAudio.voices.babble("hideling", 5, 7.0, 0.0)
+	_hud.show_toast("A hideling!  %d of %d" % [found, HideData.COUNT], "\"%s\"" % HideData.LINES[index % HideData.LINES.size()], 3.5)
+	if found == 1:
+		_hud.queue_toast("They went to the camp to wait for you", "Look twice at odd things in the grass, and listen for giggles")
+	var gift: Dictionary = HideData.gift_at(found)
+	if not gift.is_empty():
+		_hud.queue_toast(gift["title"], gift["text"])
+		if gift.has("hat"):
+			gain_hat(gift["hat"])
+		if gift.has("ink"):
+			add_ink(gift["ink"])
+		_apply_hide_gifts()
+		if gift.has("heart"):
+			heal(1)
+	notify("hideling")
+
+
+func _apply_hide_gifts() -> void:
+	_player.roll_drag = 0.36 if HideData.has_gift(hidelings.count(), "roll") else 0.55
+
+
+## A tap on the task shows the way. Another tap soon after moves to the next.
+func press_task() -> void:
+	var open: Array[String] = []
+	for quest: Dictionary in QuestData.QUESTS:
+		if quest_state(quest["id"]) in [Quest.ACTIVE, Quest.READY]:
+			open.append(quest["id"])
+	if guide.is_leading() and open.size() > 1 and not on_the_gap and not trials.is_running():
+		var next: String = open[(open.find(_tracked_quest()) + 1) % open.size()]
+		track(next)
+		_slow["objective"] = get_objective()
+	var id: String = _tracked_quest()
+	if not id.is_empty() and not on_the_gap:
+		var quest: Dictionary = QuestData.get_quest(id)
+		var text: String = quest["task"] if quest_state(id) == Quest.ACTIVE else "Done. Return to %s" % npcs[quest["npc"]].display_name
+		if id == "pages" and quest_state(id) == Quest.ACTIVE and games.nearest_page(_player.global_position) >= 0:
+			text = PageData.PAGES[games.nearest_page(_player.global_position)]["hint"]
+		_hud.show_toast(quest["title"], text, 4.5)
+	ProceduralAudio.play_sfx("ui_tick", 1.3, -6.0)
+	guide.lead(func() -> Vector3: return get_objective()["pos"])
+
+
 # Where the second part of the story stands decides who is where.
 func _sync_chapter() -> void:
+	if evening != null:
+		return
 	var home: bool = quest_state("supper") == Quest.DONE
 	giant.set_awake(home and not on_the_gap)
 	giant.hunting = quest_state("giant") == Quest.ACTIVE
@@ -496,6 +591,8 @@ func _physics_process(delta: float) -> void:
 	_player.sneaking = _router.sneak_held
 	if _router.consume_pressed(&"ride"):
 		cricket.press()
+	if _router.consume_pressed(&"task"):
+		press_task()
 	if _fainting >= 0.0:
 		_tick_faint(delta)
 		return
@@ -510,14 +607,17 @@ func _physics_process(delta: float) -> void:
 		if _combo_left <= 0.0:
 			combo = 0
 	pond.peaceful = bool(SaveManager.get_setting("peaceful", false))
-	hazards.bird_enabled = quest_state("first_ink") == Quest.DONE and not bool(SaveManager.get_setting("peaceful", false)) and not is_at_camp()
-	trials.enabled = not on_the_gap
+	hazards.bird_enabled = evening == null and quest_state("first_ink") == Quest.DONE and not bool(SaveManager.get_setting("peaceful", false)) and not is_at_camp()
+	trials.enabled = not on_the_gap and evening == null
 	wilds.peaceful = pond.peaceful
-	events.enabled = quest_state("first_ink") == Quest.DONE and not on_the_gap and not trials.is_running() and _fainting < 0.0
+	events.enabled = evening == null and quest_state("first_ink") == Quest.DONE and not on_the_gap and not trials.is_running() and _fainting < 0.0
 	# What changes slowly is looked up ten times a second.
 	_slow_wait -= 1
 	if _slow_wait <= 0:
 		_slow_wait = 6
+		ProceduralAudio.set_music_energy(_music_energy())
+		if giant.hunting and not giant.is_aboard() and giant.global_position.distance_to(_player.global_position) > GIANT_FAR:
+			giant.bring_near(_player.global_position)
 		_slow = {"objective": get_objective(), "eye": _eye_targets(), "talk": get_talk_title(), "compass": _compass_marks()}
 	_hud.set_game_state({
 		"hearts": hearts, "max_hearts": max_hearts(), "ink": ink, "objective": _slow["objective"],
@@ -527,6 +627,17 @@ func _physics_process(delta: float) -> void:
 		"compass": _slow["compass"], "combo": combo, "combo_left": _combo_left / COMBO_SECONDS, "worth": combo_worth(),
 		"rank": int(_game["rank"]), "rank_share": FriendData.rank_share(int(_game["earned"])),
 	})
+
+
+# Movement is heard: wings, wheels and high places each lift the music.
+func _music_energy() -> float:
+	if _player.is_gliding():
+		return 1.0
+	if _player.is_rolling():
+		return clampf(_player.velocity.length() / 50.0, 0.3, 0.9)
+	if _player.mounted:
+		return 0.7 if _player.velocity.length() > 20.0 else 0.0
+	return 0.5 if giant.is_aboard() else 0.0
 
 
 func _event_state() -> Dictionary:
@@ -795,6 +906,10 @@ func talk(id: String) -> void:
 		return
 	if _has_news(id):
 		_tell_news(npc)
+		return
+	if id == "marigold" and quest_state("pollen") != Quest.READY and (quest_state("great_gap") == Quest.ACTIVE or quest_state("supper") == Quest.ACTIVE):
+		# The story waits for nobody's sore wing.
+		_offer_ascent(npc)
 		return
 	var quest: Dictionary = _quest_for(id)
 	if quest.is_empty():
@@ -1121,7 +1236,7 @@ func is_offered(quest: Dictionary) -> bool:
 
 # What this character has to say first: a reward, a new favour, a reminder.
 func _quest_for(npc_id: String) -> Dictionary:
-	for wanted: int in [Quest.READY, Quest.ACTIVE, Quest.UNSEEN]:
+	for wanted: int in [Quest.READY, Quest.UNSEEN, Quest.ACTIVE]:
 		for quest: Dictionary in QuestData.QUESTS:
 			if quest["npc"] == npc_id and quest_state(quest["id"]) == wanted and is_offered(quest):
 				return quest
@@ -1133,7 +1248,11 @@ func accept(id: String) -> void:
 		return
 	(_game["quests"] as Dictionary)[id] = {"s": Quest.ACTIVE, "n": 0}
 	var quest: Dictionary = QuestData.get_quest(id)
-	_game["tracked"] = id
+	# A second favour from the same friend does not turn the compass away from
+	# the story.
+	var now: Dictionary = QuestData.get_quest(_game["tracked"])
+	if now.is_empty() or quest_state(now["id"]) != Quest.ACTIVE or not now.has("main") or now["npc"] != quest["npc"] or quest.has("main"):
+		_game["tracked"] = id
 	ProceduralAudio.play_sfx("quest", 1.0, -5.0)
 	_hud.queue_toast(quest["title"], "New task in your journal")
 	if id == "lanterns":
@@ -1166,6 +1285,8 @@ func _refresh_absolute() -> void:
 				_set_count(quest, _count_flags(str(quest["goal"]) + "_"))
 			"page":
 				_set_count(quest, _count_flags("page_"))
+			"hideling":
+				_set_count(quest, hidelings.count())
 			"berry":
 				_set_count(quest, _count_flags("berry_"))
 			"sketch":
@@ -1224,6 +1345,8 @@ func complete(id: String) -> void:
 	elif id == "supper":
 		_hud.fade_through(1.2)
 		_hud.show_toast("Hazel is home", "She has unpacked her pens beside the camp", 6.0)
+	elif id == "evening":
+		start_evening()
 	elif id == "giant":
 		card_requested.emit(ChapterData.CARD_TITLE, ChapterData.CARD_TEXT, "Turn the page", func() -> void:
 			_hud.show_toast("The giant is a friend", "Catch its ribbon and ride along whenever you like", 6.0))
@@ -1266,7 +1389,7 @@ func get_objective() -> Dictionary:
 			return {"text": "Cross to the Great Table and talk to Hazel", "pos": npcs["hazel"].global_position + Vector3.UP * 7.0}
 		if _table.done:
 			return {"text": "Talk to Marigold to go home, or stay for the view", "pos": npcs["marigold"].global_position + Vector3.UP * 6.0}
-		return {"text": "String silk from the spout to the table, walk it, then chart the table", "pos": _table.global_position}
+		return {"text": "Aim at the table and tap silk to string a line. Walk it, then chart the table", "pos": _table.global_position}
 	var id: String = _tracked_quest()
 	if id.is_empty():
 		for npc_id: String in npcs:
@@ -1330,6 +1453,11 @@ func _goal_spot(goal: String) -> Vector3:
 			return mirrors.nearest(at)
 		"latch":
 			return giant.get_goal(at)
+		"hideling":
+			return hidelings.hint(at)
+		"page":
+			var page: int = games.nearest_page(at)
+			return games.page_area(page) if page >= 0 else Vector3.INF
 		"table", "meet":
 			return npcs["marigold"].global_position + Vector3.UP * 7.0
 		_:
@@ -1348,6 +1476,7 @@ func _eye_targets() -> PackedVector3Array:
 		if not critter.is_discovered() and critter.is_present() and _player.global_position.distance_to(critter.global_position) < reach:
 			out.append(critter.global_position + Vector3.UP * 3.0)
 	out.append_array(trinkets.near(_player.global_position, reach))
+	out.append_array(hidelings.near(_player.global_position, reach * 0.5))
 	return out
 
 
@@ -1776,7 +1905,7 @@ static func spool_size(level: int) -> float:
 # --- Hearts ----------------------------------------------------------------
 
 func max_hearts() -> int:
-	return GameConfig.MAX_HEARTS + upgrade_level("shell") + int(wears("dewbead"))
+	return GameConfig.MAX_HEARTS + upgrade_level("shell") + int(wears("dewbead")) + int(hidelings != null and HideData.has_gift(hidelings.count(), "heart"))
 
 
 func heal(amount: int) -> void:
@@ -1908,10 +2037,15 @@ func _build_table_setting(edge: Vector3) -> void:
 func _offer_ascent(npc: LawnNpc) -> void:
 	var lines: Array[String] = ["Up? UP? I know exactly how far up! Hold on to my fuzz.", "From the spout, string a line to the table. When the wind roars, stop and hold still."]
 	var choices: Array[String] = ["Carry me to the spout", "Not yet"]
-	if not _gifts_for("marigold").is_empty():
+	var favour: bool = quest_state("pollen") == Quest.UNSEEN
+	if favour:
+		choices.append("Can I help you with something?")
+	elif not _gifts_for("marigold").is_empty():
 		choices.append("I have a gift")
 	dialogue_requested.emit(npc.display_name, npc.accent, lines, choices, func(index: int) -> void:
-		if index == 2:
+		if index == 2 and favour:
+			_say(npc, QuestData.get_quest("pollen")["ask"], func() -> void: accept("pollen"))
+		elif index == 2:
 			_offer_gifts(npc, "For me? For ME?")
 		elif index == 0:
 			start_gap())
@@ -1929,6 +2063,7 @@ func start_gap() -> void:
 	var spout: Vector3 = LandmarkData.SPOUT_END
 	var edge: Vector3 = LandmarkData.table_edge()
 	on_the_gap = true
+	_silk.one_tap = true
 	giant.set_awake(false)
 	cricket.send_away()
 	events.stop()
@@ -1955,6 +2090,7 @@ func start_gap() -> void:
 
 func leave_gap() -> void:
 	on_the_gap = false
+	_silk.one_tap = false
 	_sync_chapter()
 	items.process_mode = Node.PROCESS_MODE_INHERIT
 	WindSystem.intensity_mult = 1.0
@@ -2012,6 +2148,48 @@ func get_ending_text() -> String:
 		"%d of %d places charted      %d of %d sketches" % [_world._count_found(), _world.get_beacons().size(), (_game["guide"] as Array).size(), GuideData.ENTRIES.size()],
 		"%.1f metres on foot      %d lines of silk      %d favours done" % [get_stat("distance") / 1000.0, int(get_stat("lines")), _done_count()],
 	])
+
+
+# --- The long evening ------------------------------------------------------
+
+func start_evening() -> void:
+	if evening != null or on_the_gap:
+		return
+	trials.cancel()
+	cricket.send_away()
+	wilds.stop_chase()
+	events.stop()
+	evening = LongEvening.new()
+	evening.name = "LongEvening"
+	add_child(evening)
+	_hud.fade_through(1.6)
+	_world.weather.set_mood(4, true)
+	heal(max_hearts())
+	evening.setup(npcs, _world, sparkles)
+	trials.visible = false
+	_player.teleport(evening.get_floor() + Vector3(0.0, 1.0, 4.0))
+	_world.camera.reset_view_behind_target()
+	ProceduralAudio.set_dance(true)
+	_hud.show_toast("The long evening", "Everybody came", 4.0)
+	evening.spoke_up.connect(func(id: String, text: String) -> void:
+		ProceduralAudio.voices.prepare(id)
+		ProceduralAudio.voices.babble(id, 5, 4.0, -3.0)
+		_hud.show_toast(npcs[id].display_name, text, 4.0))
+	evening.ended.connect(func() -> void:
+		card_requested.emit(HideData.END_TITLE, HideData.END_TEXT, "Good night", _end_evening))
+
+
+func _end_evening() -> void:
+	ProceduralAudio.set_dance(false)
+	_hud.fade_through(1.6)
+	trials.visible = true
+	evening.send_home()
+	evening.queue_free()
+	evening = null
+	_world.weather.set_mood(0, true)
+	_sync_quests()
+	_rest_far_things()
+	_hud.show_toast("A new morning", "%d hidelings are still out there" % (HideData.COUNT - hidelings.count()) if hidelings.count() < HideData.COUNT else "Everyone is home", 6.0)
 
 
 func _done_count() -> int:

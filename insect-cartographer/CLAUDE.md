@@ -16,6 +16,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/outlands_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/wilds_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/friends_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/giant_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/play_test.gd
 godot --headless --path . --quit-after 180 res://scenes/main.tscn > /tmp/ic_run.log 2>&1
 grep -cE 'SCRIPT ERROR|^ERROR:|SHADER ERROR' /tmp/ic_gb.log /tmp/ic_run.log   # 0 and 0
 ```
@@ -34,6 +35,9 @@ Headless runs never compile shaders. After a shader change, also run the game wi
 - `scripts/data/voice_data.gd`: how each character and creature speaks, and how a line is read in syllables. `scripts/core/voice_box.gd` (reached as `ProceduralAudio.voices`) bakes and plays them. The dialogue box speaks in time with its letters.
 - `scripts/data/friend_data.gd`: friendship, trinkets, ranks and things to wear. `trinket_field.gd` and `sparkles.gd` are the finds and the confetti.
 - `scripts/data/chapter_data.gd`: the second part of the story, with its texts, mirror puzzles and the giant's road. `light_mirrors.gd` and `tin_giant.gd` play it. Mirror marks sit on lines of eighths of a turn, and `giant_test.gd` proves every puzzle can be solved and the road is clear. Move a large prop and that test says whether the giant now walks into it.
+- `scripts/data/hide_data.gd` and `hidelings.gd`: 36 hiding places of five kinds, placed by a fixed seed, saved as flags `hide_N`. Changing the seed or count moves places that saves have already counted. `long_evening.gd` is the closing party. It borrows the characters and sends them home.
+- Rolling lives in `BugController._tick_roll()`, inside the TUCK state: still is a pebble, moving is a roll. `is_hidden()` is false while rolling.
+- An offer comes before a reminder in `_quest_for()`, so a running favour never hides a new one. Marigold's lift comes first while the story needs it.
 - Characters with `late` in `QuestData.NPCS` are left out of `LawnLayout.exclusions()`, because a new exclusion moves every random prop.
 - Cost: still meshes are merged and indexed, beads, pollen and rain move in shaders, the HUD draws its calm parts every third frame, and the director looks for goals and talk targets every sixth tick. `frame_keeper.gd` lowers resolution first, then grass, shadows and the rest in three steps (`relief`).
 - `scripts/creatures`: `Critter` and `JumpingSpider` extend `Sketchable`, as `LandmarkBeacon` does. Models come from `creature_meshes.gd`, face -Z and stand at y = 0.

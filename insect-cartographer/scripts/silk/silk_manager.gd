@@ -10,6 +10,7 @@ signal line_created(line: SilkLine)
 signal line_removed(line: SilkLine)
 signal anchor_feedback(message: String)
 
+const ONE_TAP_FROM: float = 60.0
 const MAX_LINES: int = GameConfig.MAX_SILK_LINES
 const MIN_SPAN_LENGTH: float = GameConfig.MIN_SILK_SPAN
 const MAX_SPAN_LENGTH: float = GameConfig.MAX_SILK_SPAN
@@ -32,6 +33,10 @@ var _reduced_motion: bool = false
 var _time: float = 0.0
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _hit: PhysicsIntersectRayResult3D = PhysicsIntersectRayResult3D.new()
+
+
+## Set where there is only one line worth stringing.
+var one_tap: bool = false
 
 
 func _ready() -> void:
@@ -105,6 +110,8 @@ func refill_spool(amount: float) -> void:
 ## did something. If the first aim finds nothing, the thread starts at the feet.
 func try_anchor_action(cam: Camera3D, player_pos: Vector3) -> bool:
 	var found: bool = _aim(cam)
+	if one_tap and found and not _pending and _string_from_feet(player_pos):
+		return true
 	if not _pending:
 		if _player_line_count() >= MAX_LINES:
 			_deny("Every line is in use. Reel one back first.")
@@ -135,6 +142,21 @@ func try_anchor_action(cam: Camera3D, player_pos: Vector3) -> bool:
 	set_spool(spool - span_cost(start.distance_to(end)))
 	var line: SilkLine = create_line(start, end)
 	pluck_line(line, 1.0)
+	ProceduralAudio.play_sfx("silk_zip", 1.0, -7.0)
+	return true
+
+
+# One tap for the whole line, from the feet to where the camera aims. False when
+# that cannot be done, and then two taps work as always.
+func _string_from_feet(player_pos: Vector3) -> bool:
+	var end: Vector3 = _hit.position + _hit.normal * ANCHOR_NORMAL_OFFSET
+	if end.distance_to(player_pos) < ONE_TAP_FROM or _player_line_count() >= MAX_LINES or not _probe_at(player_pos):
+		return false
+	var start: Vector3 = _hit.position + _hit.normal * ANCHOR_NORMAL_OFFSET
+	if not _span_problem(start, end).is_empty():
+		return false
+	set_spool(spool - span_cost(start.distance_to(end)))
+	pluck_line(create_line(start, end), 1.0)
 	ProceduralAudio.play_sfx("silk_zip", 1.0, -7.0)
 	return true
 

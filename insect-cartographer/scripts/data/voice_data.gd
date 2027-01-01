@@ -36,6 +36,7 @@ const VOICES: Dictionary[String, Dictionary] = {
 	"wick": {"hz": 659.0, "head": 1.60, "wave": "flute", "breath": 0.30, "trill": 9.0, "depth": 0.4, "slide": -2.0, "long": 0.13, "pace": 36.0, "lilt": 3.0},
 	"tansy": {"hz": 277.0, "head": 1.28, "wave": "buzz", "slide": 3.0, "long": 0.13, "pace": 42.0, "lilt": 5.0},
 	"hazel": {"hz": 247.0, "head": 1.26, "breath": 0.28, "trill": 6.0, "depth": 0.45, "slide": 1.4, "long": 0.14, "pace": 33.0, "lilt": 3.8, "gain": 1.05},
+	"hideling": {"hz": 640.0, "head": 0.72, "breath": 0.1, "trill": 9.0, "depth": 0.5, "slide": 3.5, "long": 0.075, "pace": 52.0, "lilt": 6.5, "gain": 0.8},
 	# Things that are not quite people.
 	"giant": {"hz": 131.0, "head": 0.9, "wave": "glass", "slide": -1.0, "long": 0.34, "pace": 20.0, "lilt": 5.0, "gain": 0.8},
 	"tent": {"hz": 220.0, "head": 1.0, "breath": 0.85, "long": 0.20, "pace": 30.0, "lilt": 1.0, "gain": 0.7},

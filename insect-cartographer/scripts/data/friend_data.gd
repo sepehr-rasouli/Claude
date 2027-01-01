@@ -74,6 +74,8 @@ const HATS: Array[Dictionary] = [
 	{"id": "button_cap", "name": "Button beret", "rank": 6, "at": "head", "wide": 1.15},
 	{"id": "toadstool", "name": "Toadstool", "rank": 8, "at": "head", "wide": 1.7},
 	{"id": "crown", "name": "Paper crown", "rank": 10, "at": "head", "wide": 0.95},
+	{"id": "sprout", "name": "Hideling sprout", "at": "head", "wide": 0.5},
+	{"id": "leafcrown", "name": "Leaf crown", "at": "head", "wide": 1.2},
 	{"id": "bramble", "name": "Bramble's spare spectacles", "at": "neck", "wide": 0.95},
 	{"id": "tik", "name": "Foreman's helmet", "at": "head", "wide": 1.0},
 	{"id": "marigold", "name": "Marigold's posy", "at": "head", "wide": 1.0},

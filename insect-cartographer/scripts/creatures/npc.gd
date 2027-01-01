@@ -75,6 +75,11 @@ func speak() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Hops on the spot, for joy.
+func cheer() -> void:
+	_talking = 1.0
+
+
 ## One syllable: a nod and a stretch.
 func pulse(strength: float) -> void:
 	_pulse = clampf(strength, 0.4, 1.4)

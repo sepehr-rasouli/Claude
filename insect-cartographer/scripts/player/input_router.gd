@@ -15,7 +15,7 @@ const MIN_SENSITIVITY: float = 0.2
 const MAX_SENSITIVITY: float = 2.5
 const DRAG_RADIANS_PER_PIXEL: float = 0.0052
 const PAD_LOOK_SPEED: float = 2.6
-const HOLD_ACTIONS: Array[StringName] = [&"jump", &"survey", &"silk", &"reel", &"rappel", &"ride"]
+const HOLD_ACTIONS: Array[StringName] = [&"jump", &"survey", &"silk", &"reel", &"rappel", &"ride", &"task"]
 
 var camera_sensitivity: float = 1.0
 var invert_y: bool = false
@@ -202,6 +202,7 @@ static func _register_actions() -> void:
 	_bind(&"ic_reel", [KEY_R], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind(&"ic_rappel", [KEY_C], [JOY_BUTTON_B])
 	_bind(&"ic_ride", [KEY_Q], [JOY_BUTTON_DPAD_UP])
+	_bind(&"ic_task", [KEY_T], [JOY_BUTTON_DPAD_DOWN])
 	_bind(&"ic_map", [KEY_M, KEY_TAB], [JOY_BUTTON_Y])
 	_bind(&"ic_journal", [KEY_B, KEY_N], [JOY_BUTTON_BACK])
 	_bind(&"ic_sneak", [KEY_SHIFT], [])
