@@ -45,7 +45,7 @@ export const LANDS2 = [
     props: [['chimney', 0.24, 4, 60], ['boiler', 0.18, 4, 60], ['pipe', 0.24, 4, 60], ['gearT', 0.18, 4, 60], ['factory', 0.05, 4, 50], ['lamp', 0.14, 4, 60]],
     arch: 'geararch', float: 'zeppelin', haz: ['gear', 'geyser'], music: { root: 62, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 128, prog: [0, 3, 6, 4], wave: 'square' } },
   { id: 'jungle', name: 'Jade Jungle', item: 'idol', itemName: 'idols', tints: [0xffd23b, 0x3fe0a0, 0xff6a5a], sky: 0x2a90b0, hor: 0xc8f0c0, hill: 0x2a7050, amb: 0x98c8a0, gnd: 0x3a6040, sunC: 0xfff0b0, sunI: 0.6, sun: [0.4, 0.75, 0.4], vis: 560, accent: 0x1fa870,
-    sea: [0x1a8a80, 0x3ab89a, 0xe8fff0], side: 0x6a5a40, step: 3, wind: [1, 0, 2], gust: 0.7, petals: 0x9ff07a, carve: { w: 42, floor: 0.2, wall: 28 }, therm: 1.2,
+    sea: [0x1a8a80, 0x3ab89a, 0xe8fff0], side: 0x6a5a40, step: 3, wind: [1, 0, 2], gust: 0.7, petals: 0x9ff07a, carve: { w: 52, floor: 0.2, wall: 28 }, therm: 1.2,
     h: (x, z, N) => 8 + 54 * sm(0.34, 0.86, N.fbm(x * 0.0042, z * 0.0042, 4)) + 8 * Math.floor(3 * N(x * 0.011, z * 0.011)) / 2,
     ground: (h, s, n, r) => h < 5 ? 0xb8a870 : r > 0.95 ? 0xff8ab0 : n > 0.5 ? 0x3a9a4a : 0x2f8a42,
     props: [['kapok', 0.3, 4, 70], ['vinebush', 0.24, 4, 70], ['palm', 0.14, 4, 50], ['totem', 0.08, 4, 60], ['ziggurat', 0.02, 5, 40], ['fern', 0.24, 4, 70, 1]],

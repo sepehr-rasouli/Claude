@@ -23,7 +23,7 @@ const DAY = [[0, 1, 1, 1, 0x000000, 0x000000, 0, 0], [0.12, 1.02, 0.97, 0.9, 0x5
 const vA = new THREE.Vector3();
 export function setDay(L, day) {
   const d = ((day % 1) + 1) % 1, dark = (L.night || 0) > 0.3; let i = 0; while (DAY[i + 1][0] < d) i++; const A = DAY[i], B = DAY[i + 1], t = (d - A[0]) / (B[0] - A[0]), mx = k => A[k] + (B[k] - A[k]) * t;
-  if (dark) { const q = 0.94 + 0.08 * Math.cos(d * TAU); U.uDay.value.set(q, q, q + 0.02); U.uCl.value = 0; return; }
+  if (dark) { const q = 1.1 + 0.08 * Math.cos(d * TAU); U.uDay.value.set(q, q, q + 0.02); U.uCl.value = 0; return; }
   U.uDay.value.set(mx(1), mx(2), mx(3)); const c0 = A[4] ? v3(A[4]) : v3(L.sky), c1 = B[4] ? v3(B[4]) : v3(L.sky), h0 = A[5] ? v3(A[5]) : v3(L.hor), h1 = B[5] ? v3(B[5]) : v3(L.hor), m = mx(6);
   U.uSky.value.copy(v3(L.sky)).lerp(vA.copy(c0).lerp(c1, t), m); U.uFog.value.copy(v3(L.hor)).lerp(vA.copy(h0).lerp(h1, t), m); U.uHill.value.copy(v3(L.hill)).multiply(U.uDay.value); U.uNight.value = Math.max(L.night || 0, mx(7)); U.uCl.value = 0.2 * (1 - mx(7));
 }
@@ -60,7 +60,7 @@ export function modelMat(opt = {}) {
     float g=step(max(abs(aCol.r-aCol.g),abs(aCol.g-aCol.b)),.012);
     vC=aCol.rgb*mix(vec3(1.),t,g);vG=aCol.a;vec4 w=modelMatrix*p;vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vC,vW,vN,vL;varying float vG;uniform vec3 uSun,uSunC,uAmb,uGnd,uDay;uniform float uFlash,uAlpha,uTime;${HASH}${FOG}
-    void main(){float d=max(dot(vN,uSun),0.);d=floor(d*4.+.5)/4.;
+    void main(){${opt.near ? `float cd=length(vW-cameraPosition);if(cd<9.){vec2 g=mod(floor(gl_FragCoord.xy),2.);if((g.x==g.y?g.x*.25:.5+g.x*.25)+.12>(cd-2.5)/6.5)discard;}` : ''}float d=max(dot(vN,uSun),0.);d=floor(d*4.+.5)/4.;
     vec3 l=(mix(uGnd,uAmb,vN.y*.5+.5)+uSunC*d)*uDay;
     float n=h3(floor(vL*${(opt.px || 2.2).toFixed(1)}));
     vec3 c=vC*(l*(.93+.14*n));

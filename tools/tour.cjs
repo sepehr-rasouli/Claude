@@ -1,0 +1,18 @@
+// An imperfect player: reacts late, steers with noise, forgets to look ahead. Films six moments of each level.
+const fs=require('fs');fs.mkdirSync('/tmp/p',{recursive:true});let pw;try{pw=require('playwright')}catch{pw=require('/opt/node22/lib/node_modules/playwright')}const only=process.argv[2]&&process.argv[2]!='all'?process.argv[2].split(',').map(Number):Array.from({length:60},(_,i)=>i);const film=process.argv[3]!=='nofilm';
+(async()=>{const b=await pw.chromium.launch({args:['--enable-unsafe-swiftshader']});const list=[...only],out=[];
+const work=async()=>{const c=await b.newContext({viewport:{width:740,height:340}});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,400)));
+await p.goto('file://'+require('path').resolve(__dirname,'..')+'/dist/index.html');await p.waitForFunction(()=>window.app&&!document.getElementById('boot'));
+await p.evaluate(()=>{const a=app,G=a.game;a.halt=true;const r=G.gfx.render.bind(G.gfx);G.gfx.render=()=>{};window.shot=()=>{G.gfx.render=r;G.frame(0.0001);a.ui.update(1/60);G.gfx.render=()=>{}};
+let sd=1;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const P=Object.getPrototypeOf(G).pilot;
+window.human=function(skill){const q=[];let nx=0,ny=0,tn=0,k=0;G.dodge=function(c){if(skill>.5&&(k&1))Object.getPrototypeOf(G).dodge.call(G,c)};G.pilot=function(){k++;P.call(G);const I=G.inp;if(k%24===0){nx=(rnd()-.5)*(1.1-skill);ny=(rnd()-.5)*(1.0-skill)}q.push([I.x,I.y,I.flap]);const o=q.length>(1-skill)*50+6?q.shift():q[0];I.x=Math.max(-1,Math.min(1,o[0]+nx));I.y=Math.max(-1,Math.min(1,o[1]+ny));I.flap=o[2]}};});
+while(list.length){const i=list.shift();
+const info=await p.evaluate(async i=>{const a=app,G=a.game;G.bot=true;await a.fly(a.levels[i]);human(.55);window.ev=[];const u=G.ui;if(!u.__o){u.__o={pop:u.pop,banner:u.banner};u.pop=(t,p,c)=>{ev.push([G.t,t.replace(/[+\d,.]+.*$/,'').trim(),c]);u.__o.pop(t,p,c)};u.banner=(t,c)=>{ev.push([G.t,'B:'+t,c]);u.__o.banner(t,c)}}G.hitLog=[];if(!G.__h){G.__h=G.hit;G.hit=function(k,n){const r=G.__h.call(this,k,n);if(r)G.hitLog.push([+G.t.toFixed(1),n||k]);return r}}
+return {len:G.world.course.len,lim:G.limit}},i);
+const est=info.len/33;const marks=[2.2,.18*est,.36*est,.54*est,.72*est,.9*est].map(x=>x);let tries=0,won=false,res;
+for(tries=1;tries<=5&&!won;tries++){for(let m=0;m<7;m++){await p.evaluate(async([t,end])=>{const G=app.game;for(let k=0;k<60*260&&!G.done&&(end||G.t<t);k++){app.sim(1/60);G.frame(1/60);app.ui.update(1/60)}},[marks[m]||0,m===6]);if(film&&tries===1&&m<6){await p.evaluate(()=>shot());await p.waitForTimeout(60);await p.screenshot({path:`/tmp/p/${i}_${m}.png`})}}
+res=await p.evaluate(()=>{const G=app.game;const E=ev.map(e=>e[0]).filter(t=>t>0).sort((a,b)=>a-b);let g=0,ga=0;for(let j=1;j<E.length;j++)if(E[j]-E[j-1]>g){g=E[j]-E[j-1];ga=E[j-1]}const c={};ev.forEach(e=>{c[e[1]]=(c[e[1]]||0)+1});const r={won:G.state==='won',why:G.why,t:+G.t.toFixed(0),left:+G.time.toFixed(0),lim:+G.limit.toFixed(0),hits:G.hitLog.map(h=>h.join(':')).join(' '),gap:+g.toFixed(1),gapAt:+ga.toFixed(0),c,sc:G.score,par:G.def.par,third:G.third(),goal:G.goalN+'/'+G.def.goal,gates:G.gatesHit+'/'+G.gates.length};G.hitLog=[];ev.length=0;return r});won=res.won;if(!won)await p.evaluate(()=>{app.game.reset();human(.55+.1)})}
+out.push({i,tries:tries-1,...res});}
+await c.close()};
+await Promise.all([work(),work(),work(),work()]);out.sort((a,b)=>a.i-b.i);fs.writeFileSync('/tmp/p/tour.json',JSON.stringify(out));
+for(const o of out)console.log(`L${o.i+1} try${o.tries} ${o.won?'won':'LOST '+o.why} ${o.t}s left ${o.left}/${o.lim} goal ${o.goal} gates ${o.gates} quiet ${o.gap}s@${o.gapAt} score x${(o.sc/o.par).toFixed(1)} third ${o.third} hits[${o.hits}]`);await b.close()})()

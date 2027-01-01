@@ -82,16 +82,18 @@ const RAW = [
   T('Stardust Supper', 'harvest', ['trio', 9]), T('Chicks in Space', 'rescue', ['clean']), T('The Crow King', 'chase', ['clean']),
 ];
 export const ACT = 30; // levels per journey
+/** What makes each level its own: see ideas.js. New ideas come alone, later ones in pairs. */
+const IDEA = 'bubbles|wall|bounce|order|runaway|sway|bounce|route|bubbles|tail|route|pulse|roller|wall|fog|order|roller|therm|bounce|fog|runaway|therm|roller|wall|order|route|sway|bubbles|runaway|wall|tail bubbles|sway wall|route|order runaway|fog bounce|bounce roller|bubbles order|sway|runaway route|fog bubbles|roller|bubbles|bounce wall|wall|bounce runaway|order|roller bubbles|route|pulse order|therm bounce|pulse|runaway route|roller|bubbles|sway bubbles|wall|route bubbles|storm order|storm route|storm wall'.split('|').map(q => q.split(' ')), AIR = ['tail', 'fog', 'therm', 'storm'];
 export const LEVELS = [...RAW, ...RAW2].map((r, i) => {
   // the second journey starts a little easier than the first one ended, then goes past it
   const t = i < ACT ? i / 29 : lerp(0.5, 1.1, (i - ACT) / 29), e = t * 29, kind = r.kind, closed = kind === 'chase' || kind === 'boss' || kind === 'stunt';
-  const [p0, p1] = { harvest: [8, 0.9], race: [7, 0.33], rescue: [9, 0.4], eggs: [6, 0.9], chase: [8, 0.35], stunt: [12, 0.7], duel: [10, 0.6], boss: [14, 0.6] }[kind], n = 4 + Math.round(t * 5);
+  const [p0, p1] = { harvest: [10, 1.2], race: [8, 0.42], rescue: [13, 0.6], eggs: [11, 0.75], chase: [22, 0.7], stunt: [14, 0.45], duel: [20, 0.5], boss: [34, 0.7] }[kind], n = 4 + Math.round(t * 5);
   return { ...r, i, par: Math.round((p0 + p1 * e) * 2) * 500, land: Math.floor(i / 3), seed: 1009 + i * 97, closed, t,
-    len: closed ? 0 : Math.round(lerp(1350, 3000, t) + (kind === 'race' ? 150 : 0)), curvy: Math.min(1, 0.3 + 0.7 * t), gateR: lerp(10.5, 7, Math.min(1, t)),
-    day: [0, 0.09, 0.2][i % 3], sky: i % 9 === 4 && kind !== 'race' && kind !== 'duel' && ![4, 7, 8, 9, 14, 18].includes(Math.floor(i / 3)) ? 'rain' : 'clear', haz: i < 2 ? 0 : Math.round(lerp(2, 14, t)), goal: { harvest: Math.round(lerp(30, 105, t)), rescue: n, eggs: n, chase: n, stunt: Math.round(lerp(20, 60, t)), boss: 3 + Math.round(t * 3) }[kind] || 0 };
+    len: closed ? 0 : Math.round(lerp(1350, 3000, t) + (kind === 'race' ? 150 : 0)), curvy: Math.min(kind === 'race' ? 0.82 : 1, 0.3 + 0.7 * t), gateR: lerp(10.5, kind === 'race' ? 8.4 : 7, Math.min(1, t)),
+    ideas: IDEA[i].includes('order') ? ['order', ...IDEA[i].filter(q => q !== 'order')] : IDEA[i], therm: IDEA[i].includes('therm') ? 3 : 0, day: [0, 0.09, 0.2][i % 3], sky: IDEA[i].find(q => AIR.includes(q)) || (i % 9 === 4 && kind !== 'race' && kind !== 'duel' && ![4, 7, 8, 9, 14, 18].includes(Math.floor(i / 3)) ? 'rain' : 'clear'), haz: i < 2 ? 0 : Math.round(lerp(2, 14, t) * (kind === 'race' ? 0.75 : kind === 'chase' ? 0.6 : 1)), goal: { harvest: Math.round(lerp(30, 105, t)), rescue: n, eggs: n, chase: 3 + Math.round(t * 3), stunt: Math.round(lerp(20, 60, t)), boss: 3 + Math.round(t * 3) }[kind] || 0 };
 });
 export const KIND = {
-  harvest: { name: 'Harvest', goal: (l, L) => `Collect ${l.goal} ${L.itemName}, then land in the nest`, tip: 'Grab the treats, then land in the nest' },
+  harvest: { name: 'Harvest', goal: (l, L) => l.ideas?.includes('order') ? `Fill the colour order of ${L.itemName}, then land in the nest` : `Collect ${l.goal} ${L.itemName}, then land in the nest`, tip: 'Grab the treats, then land in the nest' },
   race: { name: 'Ring race', goal: () => 'Fly the gates before time runs out', tip: 'Hit every gate for more time' },
   rescue: { name: 'Rescue', goal: l => `Find ${l.goal} lost chicks and bring them home`, tip: 'Follow the light beams to the chicks' },
   eggs: { name: 'Egg drop', goal: l => `Bomb ${l.goal} foxes with eggs, then land`, tip: 'Drop eggs when the marker covers a fox' },
@@ -105,6 +107,8 @@ export const KIND = {
   endless: { name: 'Forever Flight', goal: () => 'Every gate buys time. How long can you last?', tip: 'Each gate buys time' },
 };
 export const THIRD = { trio: n => `Match ${n} trios`, virage: n => `${n} perfect virage${n > 1 ? 's' : ''}`, clean: () => 'Finish without a crash', time: f => `Finish with ${Math.round(f * 100)}% time left`, near: n => `${n} near misses`, loops: n => `Fly ${n} loops`, lead: n => `Win by ${n} metres` };
+/** Crown runs: the harder second helping of a level with all three stars. */
+export const CROWN = { id: 'crown', name: 'Crown run', desc: 'Two hearts, tighter gates, more hazards and less time.', hp: 2, time: 0.9 };
 /** Rules for the daily twist: a level you know, with one thing changed. */
 export const TWISTS = [
   { id: 'glass', name: 'Glass chicken', desc: 'One heart. Fly carefully.', hp: 1 }, { id: 'gale', name: 'Wild winds', desc: 'The wind has opinions today.', gust: 3 }, { id: 'swarm', name: 'Rush hour', desc: 'Twice the hazards in the air.', haz: 2 },

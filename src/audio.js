@@ -35,6 +35,8 @@ export class Audio {
   cluck() { this.tone(520, 0.05, { t: 'sawtooth', v: 0.08, to: 760 }); this.tone(560, 0.05, { t: 'sawtooth', v: 0.08, to: 800, at: 0.11 }); this.tone(620, 0.16, { t: 'sawtooth', v: 0.09, to: 980, at: 0.22 }); }
   splash() { this.noise(0.35, { f: 1500, to: 500, v: 0.24, q: 0.5 }); }
   egg() { this.tone(900, 0.28, { t: 'sine', v: 0.16, to: 260 }); }
+  bounce(k) { this.tone(130 * (1 + k * 0.2), 0.3, { t: 'triangle', v: 0.2, to: 420 * (1 + k * 0.2) }); this.tone(mtof(this.deg(k * 2) + 12), 0.2, { v: 0.07, at: 0.05 }); }
+  popB(k) { this.noise(0.09, { f: 2400, to: 500, v: 0.3 }); this.tone(mtof(this.deg(k + 1) + 12), 0.14, { v: 0.08 }); }
   boom() { this.noise(0.5, { f: 700, to: 60, v: 0.55, q: 0.5, type: 'lowpass' }); this.tone(170, 0.35, { t: 'square', v: 0.1, to: 45 }); }
   rush() { this.tone(160, 0.6, { t: 'sawtooth', v: 0.14, to: 1300 }); this.noise(0.8, { f: 500, to: 5000, v: 0.25 }); }
   power() { [0, 4, 7, 11].forEach((d, i) => this.tone(mtof(this.deg(d) + 12), 0.12, { v: 0.09, at: i * 0.055 })); }

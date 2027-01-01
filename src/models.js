@@ -60,6 +60,7 @@ export const SKINS = [
   { id: 'globe', name: 'Globetrotter', desc: 'Has a stamp for that.', body: 0xf2d9a8, wing: 0x3f9d8f, tip: 0x1f5f6a, beak: 0xffa41c, comb: 0xd92c38, hat: 'goggles', back: 'none', perk: 'magnet', price: -1, how: 'Visit all 20 lands' },
   { id: 'coach', name: 'Professor Peck', desc: 'Marks your landings. In red.', body: 0x8fa8d8, wing: 0x5a74b8, tip: 0x2f3f7a, beak: 0xffb52e, comb: 0xe8303f, hat: 'grad', perk: 'turn', price: -1, how: 'All 12 school golds' },
   { id: 'poet', name: 'William Shakesbeak', desc: 'To brood, or not to brood.', body: 0xe8d8f0, wing: 0x8a5ab0, tip: 0x4a2a6a, beak: 0xffa41c, comb: 0xc92a33, hat: 'top', perk: 'xp', price: -1, how: 'Spell 7 daily words' },
+  { id: 'queen', name: 'Queen Cluckopatra', desc: 'Every perch is a throne.', body: 0xfff2d8, wing: 0x2fb0b8, tip: 0x1a5a9a, beak: 0xffb52e, comb: 0x2f6fd0, hat: 'king', perk: 'coin', price: -1, how: 'Win 20 crown runs' },
 ];
 /** Hats that can go on any chicken. A chicken's own hat joins the rack when you own the chicken. */
 export const HATLIST = [['party', 'Party hat', 200], ['shades', 'Cool shades', 250], ['bunny', 'Bunny ears', 300], ['propeller', 'Propeller cap', 350], ['grad', 'Scholar cap', 400], ['frog', 'Frog hat', 450], ['santa', 'Winter hat', 500], ['phones', 'Headphones', 600], ['top', 'Top hat', 700], ['sombrero', 'Sombrero', 800], ['cake', 'Birthday cake', 900], ['halo', 'Halo', 1200]].map(([id, name, price]) => ({ id, name, price }));

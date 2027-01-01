@@ -41,8 +41,8 @@ A pixel-art flight game for Android and the web. You are Pip, a small chicken wi
 - **Virages:** gates on bends are tilted to the exact bank a clean turn needs. Match the lean for a perfect virage.
 - **Risk pays:** near misses and low skimming score, refill your wings and charge the Cluck Rush.
 - **The air itself:** thermals lift and refill you, green boost rings throw you forward, and lightning warns before it strikes.
-- **Dress up:** 34 chickens with small talents, a hat rack that fits any chicken, 12 wing trails, and mystery eggs that never hatch a duplicate.
-- **Always something next:** stars, star chests, ranks, missions, 26 trophies, daily gifts, 60 hidden golden eggs, 8 upgrade tracks, and a ghost of your best run in every ring race.
+- **Dress up:** 38 chickens with small talents, a hat rack that fits any chicken, 12 wing trails, and mystery eggs that never hatch a duplicate.
+- **Always something next:** stars, star chests, ranks, missions, 40 trophies, daily gifts, 60 hidden golden eggs, 8 upgrade tracks, and a ghost of your best run in every ring race.
 
 ## Controls
 
@@ -73,3 +73,9 @@ The release build is signed with the local debug key (`~/.android/debug.keystore
 
 Code: `world.js` terrain, course and collision; `game.js` rules and camera; `more.js` unlimited modes, school, weather, geese and daily letters; `gfx.js` pixel renderer; `models.js` and `models2.js` every model; `lands.js` and `lands2.js` lands and levels; `audio.js` synthesised music and sound; `ui.js` menus and HUD; `save.js` progress.
 Uses [three.js](https://threejs.org) (MIT) and the Jersey 15 font (OFL).
+
+## Level ideas (2.3)
+
+`src/ideas.js` holds the things that make one level play differently from the next: cracker walls, a chaser behind you, secret gold-ring routes, drums, balloon bunches, swinging and breathing gates, colour orders and runaway golden eggs. `IDEA` in `src/lands.js` gives each of the 60 levels one or two of them; journeys pick theirs per land. The same file has the halfway nest (`stepHalf`, `rewind`), golden hour and the nest party. Crown runs are a twist (`CROWN`) opened by three stars.
+
+`node tools/tour.cjs` flies all levels as an imperfect player, films them to `/tmp/p` and prints crashes, quiet stretches and scores. Use it for balance; `tools/playtest.mjs` only proves that a level can be finished.

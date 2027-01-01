@@ -23,10 +23,12 @@ export function weather(L, id) { const w = SKIES[id]; if (!w || id === 'clear') 
 
 // ---------------------------------------------------------------- the unlimited journey
 /** Stage n of a journey: the next land, a little harder, with its own weather. Every fourth land hides a villain. */
+const MIX = ['bubbles', 'bounce', 'route', 'wall', 'runaway', 'sway', 'roller', 'pulse'];
 export function journeyDef(run) {
   const n = run.stage, land = (run.start + n) % LANDS.length, r = RNG(run.seed + n * 131), t = Math.min(1.1, 0.08 + n * 0.085), foe = n % 4 === 3 ? ['crow', 'toucan', 'egg', 'cuckoo', 'goose'][(n >> 2) % 5] : null, L = LANDS[land];
   let sky = n === 0 ? 'clear' : r.pick(['clear', 'rain', 'fog', 'tail', 'therm', n > 5 ? 'storm' : 'clear']); if ((sky === 'rain' || sky === 'storm') && DRY.includes(L.id)) sky = r.pick(['fog', 'tail', 'therm']);
-  return { kind: 'journey', stage: n, land, seed: 31000 + run.seed + n * 131, closed: true, loop: 2700, curvy: Math.min(1, 0.4 + t * 0.6), gateR: lerp(10.5, 7.2, Math.min(1, t)), haz: Math.round(3 + 11 * Math.min(1, t)) + Math.min(8, Math.max(0, n - 10)), goal: foe ? Math.min(5, 2 + (n >> 2)) : 0, foe, bossy: !!foe && n > 6, t, therm: SKIES[sky].therm || 1, sky, day: 0.02, cycle: 1, need: Math.min(10, 6 + (n >> 1)), i: 600 + land, name: L.name };
+  const ideas = n ? [MIX[(run.seed + n * 3) % MIX.length], ...(n > 4 ? [MIX[(run.seed + n * 3 + 1 + (n % 2)) % MIX.length]] : [])] : ['bubbles'];
+  return { kind: 'journey', ideas, stage: n, land, seed: 31000 + run.seed + n * 131, closed: true, loop: 2700, curvy: Math.min(1, 0.4 + t * 0.6), gateR: lerp(10.5, 7.2, Math.min(1, t)), haz: Math.round(3 + 11 * Math.min(1, t)) + Math.min(8, Math.max(0, n - 10)), goal: foe ? Math.min(5, 2 + (n >> 2)) : 0, foe, bossy: !!foe && n > 6, t, therm: SKIES[sky].therm || 1, sky, day: 0.02, cycle: 1, need: Math.min(10, 6 + (n >> 1)), i: 600 + land, name: L.name };
 }
 export const CARRY = ['score', 'combo', 'comboT', 'maxCombo', 'slots', 'meter', 'got', 'trios', 'trioChain', 'virages', 'nears', 'crashes', 'gatesHit', 'loops', 'rolls', 'skimAll', 'swoops', 'tumbles', 'corks', 'form', 'dist', 'clean', 'maxHp', 'hp', 'bo', 'wind2', 'thermT', 'baseM', 'goals', 'goalsDone', 'dayT', 't', 'rushes', 'lands', 'ridge', 'passed'];
 
