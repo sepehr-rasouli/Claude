@@ -62,6 +62,8 @@ const FRIENDS: Dictionary[String, Dictionary] = {
 		"I named every flicker. That one is Gerald.", "I flew into it once. It said sorry. I said sorry. We are very careful now.", "I used to think the flame was the brightest thing in here."]},
 	"tansy": {"loves": "pip", "likes": "petal", "thanks": "Oh, you shouldn't have! What do you want for it? Nothing? NOTHING?", "lines": [
 		"I sold a snail his own shell once. He was delighted.", "Everything has a price, my dear. Except this chat. This one is on me.", "I kept one thing back all these years. Not for sale. It is for friends."]},
+	"hazel": {"loves": "petal", "likes": "grain", "thanks": "Pressed flat and kept. Just how I felt about the lawn, up there.", "lines": [
+		"The pages were not torn by the wind. I tore them. I wanted somebody to come looking.", "I chewed your letter because I was nervous. Do not tell Folio.", "I have been writing a last page. It says: see next book. The next book is yours."]},
 }
 
 ## Things to wear. `rank` is earned by rank, the rest by friendship. `at` says
@@ -91,6 +93,7 @@ const HATS: Array[Dictionary] = [
 	{"id": "amber", "name": "Honey crown", "at": "head", "wide": 0.95},
 	{"id": "sift", "name": "Desert scarf", "at": "neck", "wide": 1.35, "lift": 0.35},
 	{"id": "wick", "name": "Candle snuffer", "at": "head", "wide": 0.8},
+	{"id": "hazel", "name": "Hazel's walking hat", "at": "head", "wide": 1.75},
 	{"id": "tansy", "name": "The thing not for sale", "at": "back", "wide": 1.2},
 ]
 

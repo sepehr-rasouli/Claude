@@ -146,7 +146,7 @@ func _test_old_save() -> void:
 
 
 func _test_first_quest() -> void:
-	_check((_game.get("npcs") as Dictionary).size() == 20 and (_game.get("critters") as Dictionary).size() == 43, "20 characters and 43 critters")
+	_check((_game.get("npcs") as Dictionary).size() == 21 and (_game.get("critters") as Dictionary).size() == 43, "21 characters and 43 critters")
 	_put((_game.get("npcs")["bramble"] as Node3D).position + Vector3(3.0, 0.0, 1.0))
 	await _frames(5)
 	_check(_game.call("get_talk_target") == "bramble", "Bramble is in talking range")

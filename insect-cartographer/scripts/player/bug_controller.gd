@@ -189,6 +189,11 @@ func ride(step: Vector3) -> void:
 	_rig_pos += step
 
 
+## Whether the stick or the jump button is asking for a step right now.
+func wants_to_move() -> bool:
+	return _router != null and (_router.move_vec.length() > 0.15 or _router.is_jump_pressed())
+
+
 func wear(id: String) -> void:
 	_rig.wear(id)
 

@@ -86,6 +86,9 @@ static func exclusions() -> Array[Vector3]:
 		for spot: Vector2 in spots:
 			out.append(Vector3(spot.x, spot.y, 3.0))
 	for npc: Dictionary in QuestData.NPCS:
+		# Came later, to ground that was clear already.
+		if npc.has("late"):
+			continue
 		var at: Vector2 = npc["pos"]
 		out.append(Vector3(at.x, at.y, 6.0))
 	for entry: Dictionary in GuideData.ENTRIES:

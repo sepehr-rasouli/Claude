@@ -91,7 +91,9 @@ func _build_scenery() -> void:
 		placements.append({"pos": Vector2(row[0], row[1]), "height": row[2], "lean": row[3], "yaw": row[4]})
 		clearings.append(Vector3(float(row[0]), float(row[1]), 4.0))
 	_clearings = clearings
-	var mask: ClearMask = ClearMask.new(clearings)
+	var bare: Array[Vector3] = clearings.duplicate()
+	bare.append_array(ChapterData.clear_spots())
+	var mask: ClearMask = ClearMask.new(bare)
 	props.scatter_micro_props(sample_height, WORLD_HALF, clearings, mask, SEED)
 	props.build_garden_giants(sample_height)
 

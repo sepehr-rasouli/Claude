@@ -56,6 +56,8 @@ var events: RoamingEvents
 var cricket: CricketMount
 var trinkets: TrinketField
 var sparkles: Sparkles
+var mirrors: LightMirrors
+var giant: TinGiant
 ## Beads picked up in a row, each within a few seconds of the last.
 var combo: int = 0
 var on_the_gap: bool = false
@@ -150,6 +152,14 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	sparkles = Sparkles.new()
 	sparkles.name = "Sparkles"
 	add_child(sparkles)
+	mirrors = LightMirrors.new()
+	mirrors.name = "Mirrors"
+	add_child(mirrors)
+	mirrors.setup(world, _game["flags"])
+	giant = TinGiant.new()
+	giant.name = "TinGiant"
+	add_child(giant)
+	giant.setup(_player, world.sample_height, _game["flags"])
 	_build_people()
 	_build_creatures()
 	_bodies.append_array(npcs.values())
@@ -180,6 +190,7 @@ func setup(world: DioramaBuilder, clearings: Array[Vector3]) -> void:
 	_wire_outlands()
 	_wire_wilds()
 	_wire_friends()
+	_wire_chapter()
 	hearts = clampi(int(_game["hearts"]), 1, max_hearts())
 	items.set_larva_home(npcs["dot"].position)
 	_sync_quests()
@@ -260,6 +271,71 @@ func _wire_outlands() -> void:
 		ProceduralAudio.play_sfx("quest", 1.3, -6.0)
 		_hud.queue_toast("Job done: " + str(job["text"]), "+%d ink" % int(job["ink"]))
 		progress_changed.emit())
+
+
+func _wire_chapter() -> void:
+	mirrors.turned.connect(func(_at: Vector3) -> void: ProceduralAudio.play_sfx("ui_tick", 1.5, -4.0))
+	mirrors.lit.connect(func(site: int, at: Vector3) -> void:
+		set_flag("mirror_%d" % site)
+		max_stat("mirrors", float(_count_flags("mirror_")))
+		ProceduralAudio.play_sfx("landmark_chime", 1.2, -2.0)
+		sparkles.burst(at, CONFETTI, 50, 34.0)
+		add_ink(25)
+		_hud.show_toast("%s is lit" % ChapterData.SITES[site]["name"], "You can see it from anywhere now", 4.0)
+		notify("mirror"))
+	giant.stepped.connect(func(at: Vector3) -> void:
+		var gap: float = at.distance_to(_player.global_position)
+		if gap > 130.0:
+			return
+		ProceduralAudio.play_sfx("thud", 0.62 + 0.05 * float(randi() % 3), -6.0 - gap * 0.16)
+		if gap < 45.0 and not giant.is_aboard():
+			_world.camera.add_trauma(0.16 * (1.0 - gap / 45.0)))
+	giant.trodden.connect(func(at: Vector3) -> void:
+		if bool(SaveManager.get_setting("peaceful", false)) or quest_state("giant") == Quest.DONE:
+			_knock(at, 0.6)
+		else:
+			hurt(at, "A tin foot came down"))
+	giant.latched.connect(_on_latch)
+	giant.sang.connect(func(semitone: int) -> void:
+		ProceduralAudio.play_sfx("coin", 0.62 * pow(2.0, float(semitone) / 12.0), -4.0)
+		ProceduralAudio.play_sfx("curio_chime", 0.5 * pow(2.0, float(semitone) / 12.0), -12.0))
+	giant.carried.connect(func(distance: float) -> void: add_stat("tinride", distance))
+	giant.shivering.connect(func(seconds: float) -> void:
+		_hud.show_warning("It shivers! Do not move a foot", seconds + TinGiant.SHIVER_SECONDS)
+		ProceduralAudio.play_sfx("gust", 1.5, -6.0))
+	giant.thrown.connect(func(from: Vector3) -> void:
+		_hud.show_warning("", 0.0)
+		_hud.show_toast("It shook you off", "Hold jump to glide. When it shivers, hold still", 3.0)
+		_knock(from, 1.2))
+
+
+func _on_latch(index: int) -> void:
+	set_flag("latch_%d" % index)
+	var open: int = _count_flags("latch_")
+	for note: int in open + 1:
+		ProceduralAudio.play_sfx("landmark_chime", pow(2.0, float([0, 4, 7, 12][note]) / 12.0), -6.0)
+	sparkles.burst(giant.get_latch(index), CONFETTI, 24)
+	ProceduralAudio.voices.babble("giant", 2 + open, 5.0, -2.0)
+	notify("latch")
+	if open < TinGiant.LATCHES.size():
+		_hud.show_toast("A catch clicks open", "%d of %d. Something inside is humming" % [open, TinGiant.LATCHES.size()], 3.0)
+		return
+	giant.hunting = false
+	giant.dance()
+	celebrate(80)
+	max_stat("giant", 1.0)
+	_hud.show_toast("It is a music box", "Stay for the song. Then tell Hazel", 6.0)
+
+
+# Where the second part of the story stands decides who is where.
+func _sync_chapter() -> void:
+	var home: bool = quest_state("supper") == Quest.DONE
+	giant.set_awake(home and not on_the_gap)
+	giant.hunting = quest_state("giant") == Quest.ACTIVE
+	var hazel: LawnNpc = npcs["hazel"]
+	var spot: Vector3 = _spot_for(QuestData.get_npc("hazel"), QuestData.get_npc("hazel")["pos"]) if home else _table.position + Vector3(-15.0, -4.0, -10.0)
+	if hazel.position.distance_to(spot) > 1.0:
+		hazel.place(spot, Vector3.ZERO if home else LandmarkData.SPOUT_END)
 
 
 func _wire_friends() -> void:
@@ -659,6 +735,8 @@ func get_talk_target() -> String:
 	if best.is_empty() and not on_the_gap:
 		if wilds.chest_here(at) >= 0:
 			return "chest"
+		if mirrors.mirror_here(at).x >= 0:
+			return "mirror"
 		if wilds.camp_here(at) >= 0:
 			return "tent"
 	return best
@@ -672,6 +750,8 @@ func get_talk_title() -> String:
 		return "read the notice board"
 	if id == "chest":
 		return "open the acorn chest"
+	if id == "mirror":
+		return "turn the mirror"
 	return "talk to " + npcs[id].display_name if not id.is_empty() else ""
 
 
@@ -683,6 +763,8 @@ func _talk_nearest() -> void:
 		board_requested.emit()
 	elif id == "chest":
 		open_chest(wilds.chest_here(_player.global_position))
+	elif id == "mirror":
+		mirrors.turn(mirrors.mirror_here(_player.global_position))
 	elif not id.is_empty():
 		talk(id)
 
@@ -711,8 +793,14 @@ func talk(id: String) -> void:
 	if id == "marigold" and on_the_gap:
 		_offer_descent(npc)
 		return
+	if _has_news(id):
+		_tell_news(npc)
+		return
 	var quest: Dictionary = _quest_for(id)
 	if quest.is_empty():
+		if id == "hazel" and quest_state("supper") != Quest.DONE:
+			_say(npc, [ChapterData.HAZEL_TABLE[randi() % 2]])
+			return
 		if id == "tansy":
 			_befriend(id, FriendData.CHAT_POINTS, "chatted")
 			_offer_wares(npc)
@@ -735,6 +823,25 @@ func talk(id: String) -> void:
 				_offer_gifts(npc, str(quest["task"]) + ".")
 		Quest.READY:
 			_say(npc, quest["done"], func() -> void: complete(quest["id"]))
+
+
+# Whether the beetle has something to tell this character.
+func _has_news(id: String) -> bool:
+	if id == "hazel":
+		return quest_state("supper") == Quest.ACTIVE
+	return quest_state("word") == Quest.ACTIVE and ChapterData.WARNINGS.has(id) and not (_game["flags"] as Array).has("warned_" + id)
+
+
+func _tell_news(npc: LawnNpc) -> void:
+	var id: String = npc.npc_id
+	if id == "hazel":
+		_say(npc, ChapterData.HAZEL_MEET, func() -> void: notify("meet"))
+		return
+	_say(npc, ChapterData.WARNINGS[id], func() -> void:
+		set_flag("warned_" + id)
+		_befriend(id, FriendData.CHAT_POINTS)
+		notify("warn")
+		_sync_quests())
 
 
 # Small talk. With a trinket in the bag, one of them can be given away.
@@ -1055,7 +1162,7 @@ func _refresh_absolute() -> void:
 				_set_count(quest, _count_places(1))
 			"far":
 				_set_count(quest, _count_places(2))
-			"lookout", "wisp":
+			"lookout", "wisp", "mirror", "latch":
 				_set_count(quest, _count_flags(str(quest["goal"]) + "_"))
 			"page":
 				_set_count(quest, _count_flags("page_"))
@@ -1114,6 +1221,12 @@ func complete(id: String) -> void:
 		_hud.show_toast("You learned to puff", "In the air, press the pebble button", 5.0)
 	elif id == "bells":
 		_hud.show_toast("Pip will come when you whistle", "Press the cricket button on open ground" if _router.touch_mode else "Press Q on open ground", 5.0)
+	elif id == "supper":
+		_hud.fade_through(1.2)
+		_hud.show_toast("Hazel is home", "She has unpacked her pens beside the camp", 6.0)
+	elif id == "giant":
+		card_requested.emit(ChapterData.CARD_TITLE, ChapterData.CARD_TEXT, "Turn the page", func() -> void:
+			_hud.show_toast("The giant is a friend", "Catch its ribbon and ride along whenever you like", 6.0))
 	elif id == "pollen":
 		_hud.show_toast("Marigold owes you a lift", "Tap a charted place on the map to fly there", 5.0)
 	for piece: String in board.grow(_done_count()):
@@ -1132,9 +1245,13 @@ func _sync_quests() -> void:
 	items.sync(states, _game["flags"])
 	games.sync(states, _game["flags"])
 	wilds.sync(states, _game["flags"])
+	_sync_chapter()
 	for id: String in npcs:
 		var quest: Dictionary = _quest_for(id)
 		var state: int = quest_state(quest["id"]) if not quest.is_empty() else -1
+		if _has_news(id):
+			npcs[id].set_mark("!")
+			continue
 		npcs[id].set_mark("!" if state == Quest.UNSEEN else ("?" if state == Quest.READY else ""))
 	SaveManager.touch()
 	progress_changed.emit()
@@ -1145,6 +1262,8 @@ func get_objective() -> Dictionary:
 	if trials.is_running():
 		return {"text": "", "pos": trials.get_next_point()}
 	if on_the_gap:
+		if quest_state("supper") == Quest.ACTIVE and _table.done:
+			return {"text": "Cross to the Great Table and talk to Hazel", "pos": npcs["hazel"].global_position + Vector3.UP * 7.0}
 		if _table.done:
 			return {"text": "Talk to Marigold to go home, or stay for the view", "pos": npcs["marigold"].global_position + Vector3.UP * 6.0}
 		return {"text": "String silk from the spout to the table, walk it, then chart the table", "pos": _table.global_position}
@@ -1203,7 +1322,15 @@ func _goal_spot(goal: String) -> Vector3:
 			for spider: JumpingSpider in spiders:
 				if at.distance_squared_to(spider.home) < at.distance_squared_to(best):
 					best = spider.home
-		"table":
+		"warn":
+			for id: String in ChapterData.WARNINGS:
+				if _has_news(id) and at.distance_squared_to(npcs[id].global_position) < at.distance_squared_to(best):
+					best = npcs[id].global_position + Vector3.UP * 7.0
+		"mirror":
+			return mirrors.nearest(at)
+		"latch":
+			return giant.get_goal(at)
+		"table", "meet":
 			return npcs["marigold"].global_position + Vector3.UP * 7.0
 		_:
 			return items.nearest(goal, at)
@@ -1802,6 +1929,7 @@ func start_gap() -> void:
 	var spout: Vector3 = LandmarkData.SPOUT_END
 	var edge: Vector3 = LandmarkData.table_edge()
 	on_the_gap = true
+	giant.set_awake(false)
 	cricket.send_away()
 	events.stop()
 	wilds.stop_chase()
@@ -1818,6 +1946,7 @@ func start_gap() -> void:
 	_world.camera.set_orbit_angles(0.0, -0.22)
 	_world.camera.snap_to_target()
 	npcs["marigold"].position = spout + Vector3(10.0, 0.2, 6.0)
+	_rest_far_things()
 	_silk.cancel_pending_anchor()
 	_silk.refill_spool(200.0)
 	_hud.fade_through(0.7)
@@ -1826,6 +1955,7 @@ func start_gap() -> void:
 
 func leave_gap() -> void:
 	on_the_gap = false
+	_sync_chapter()
 	items.process_mode = Node.PROCESS_MODE_INHERIT
 	WindSystem.intensity_mult = 1.0
 	_player.area_bounds = AABB()

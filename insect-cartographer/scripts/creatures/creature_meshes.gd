@@ -108,6 +108,9 @@ static func build(id: String, parent: Node3D) -> void:
 		"dungbeetle":
 			_part(parent, "dungbeetle", _dungbeetle, _shiny_material)
 			_legs(parent, 6, 0.8, 1.7, 0.9, 0.16)
+		"oldbeetle":
+			_part(parent, "oldbeetle", _oldbeetle, _shiny_material)
+			_legs(parent, 6, 0.8, 1.6, 0.9, 0.12, Color("4a3c48"))
 		"silverfish":
 			_part(parent, "silverfish", _silverfish, _shiny_material)
 			_legs(parent, 6, 0.45, 1.1, 0.5, 0.07, Color("8a97a3"))
@@ -223,6 +226,14 @@ static func add_accessory(npc_id: String, parent: Node3D, accent: Color, worn: b
 			MeshUtils.add_leaf(soup, Vector3(0.5, 1.6, -1.2), Vector3(1.0, 0.9, 1.4), Vector3.UP, 0.5, 0.2, accent, accent.lightened(0.2), 5)
 		"wick":
 			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(0.62, 1.55), Vector2(0.4, 2.0), Vector2(0.12, 2.9), Vector2(0.0, 3.0)]), 12, accent.darkened(0.3), accent, Vector3(0.0, 0.0, -1.5))
+		"hazel":
+			# A wide felt hat with a petal in the band, a shawl and round glasses.
+			MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(1.75, 1.72), Vector2(1.7, 1.84), Vector2(0.78, 1.92), Vector2(0.66, 2.5), Vector2(0.3, 2.66), Vector2(0.0, 2.58)]), 18, Color("6a4a34"), Color("9a7350"), Vector3(0.0, 0.0, -1.75))
+			MeshUtils.add_leaf(soup, Vector3(0.68, 2.0, -1.7), Vector3(1.0, 3.1, -1.1), Vector3.RIGHT, 0.3, 0.2, Color("f08ab8"), Color("ffd0e2"), 5)
+			if not worn:
+				for side: float in [-1.0, 1.0]:
+					ring(soup, Vector3(0.42 * side, 1.28, -2.52), 0.36, 0.05, Color("d8a83a"))
+				MeshUtils.add_lathe(soup, PackedVector2Array([Vector2(1.72, 0.9), Vector2(1.66, 1.3), Vector2(1.1, 2.1), Vector2(0.7, 2.2)]), 16, accent.darkened(0.2), accent.lightened(0.25), Vector3(0.0, 0.0, -0.75))
 		"tansy":
 			# A pedlar's pack, taller than the shell it sits on.
 			MeshUtils.add_box(soup, Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.0, 4.9, 1.0)), Vector3(2.8, 1.9, 2.2), Color("8a5a3a"))
@@ -653,6 +664,19 @@ static func _dungbeetle(soup: MeshUtils.Soup) -> void:
 	ball(soup, Vector3(0.0, 1.1, -1.95), Vector3(0.95, 0.45, 0.6), DARK)
 	_eyes(soup, Vector3(0.62, 1.45, -2.0), 0.18)
 	_feelers(soup, Vector3(0.5, 1.4, -2.2), 0.7, Color("c07a3a"))
+
+
+static func _oldbeetle(soup: MeshUtils.Soup) -> void:
+	var shell: Color = Color("5f3f74")
+	ball(soup, Vector3(0.0, 1.2, 0.8), Vector3(1.55, 1.2, 2.0), shell, 20, 11, Color("3a2c3c"))
+	for x: float in [-0.7, 0.0, 0.7]:
+		MeshUtils.add_tube(soup, PackedVector3Array([Vector3(x, 2.2 - 0.3 * x * x, -0.3), Vector3(x, 2.4 - 0.35 * x * x, 0.8), Vector3(x * 0.8, 1.85 - 0.3 * x * x, 2.2)]), PackedFloat32Array([0.05, 0.05, 0.04]), 4, Color("a98bc0"), Color("a98bc0"))
+	ball(soup, Vector3(0.0, 1.15, -1.0), Vector3(1.2, 0.9, 0.7), shell.lightened(0.1), 18, 9)
+	ball(soup, Vector3(0.0, 1.05, -1.85), Vector3(0.8, 0.65, 0.65), Color("463a44"))
+	# A grey chin: it has been a long way.
+	ball(soup, Vector3(0.0, 0.75, -2.2), Vector3(0.5, 0.3, 0.3), Color("cfc8c4"), 10, 6)
+	_eyes(soup, Vector3(0.42, 1.28, -2.3), 0.2)
+	_feelers(soup, Vector3(0.3, 1.5, -2.2), 0.9, Color("463a44"))
 
 
 static func _silverfish(soup: MeshUtils.Soup) -> void:

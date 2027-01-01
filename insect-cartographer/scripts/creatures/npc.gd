@@ -58,6 +58,12 @@ func setup(data: Dictionary, at: Vector3, up: Vector3, player: BugController) ->
 	basis = Basis.looking_at(MathNoise.tangent(Vector3(-at.x, 0.0, -at.z) + Vector3(0.0, 0.0, 0.1), up, MathNoise.any_tangent(up)), up)
 
 
+## Moves the character, turned toward `facing`.
+func place(at: Vector3, facing: Vector3) -> void:
+	position = at
+	basis = Basis.looking_at(MathNoise.tangent(facing - at + Vector3(0.0, 0.0, 0.1), Vector3.UP, Vector3.FORWARD), Vector3.UP)
+
+
 func set_mark(text: String) -> void:
 	_mark.text = text
 	_mark.visible = not text.is_empty()
